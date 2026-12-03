@@ -37,7 +37,7 @@ Funciona como una aplicación de escritorio liviana en segundo plano alojada en 
 ## 📂 Estructura del Proyecto
 
 ```text
-service_doppel/
+ditto_mock/
 ├── main.py                  # Punto de entrada: inicializa SQLite, Uvicorn y System Tray
 ├── DittoMock.spec       # Configuración de empaquetado para PyInstaller
 ├── requirements.txt         # Dependencias del proyecto
