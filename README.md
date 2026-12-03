@@ -1,6 +1,10 @@
-# 🎭 ServiceDoppel
+ <div align="center">
+  <img src="resource/icon.png" alt="DittoMock Logo" width="110" />
+  <h1>DittoMock</h1>
+  <p><strong>Servidor simulador (Mock Hub) local y dinámico para microservicios</strong></p>
+</div>
 
-**ServiceDoppel** es un servidor simulador (*Mock Hub*) local y dinámico desarrollado en Python, diseñado para desacoplar el desarrollo y testing de microservicios cuando los servicios aguas arriba aún no están implementados, están inestables o requieren simular respuestas específicas (éxitos, errores de negocio, caídas o latencia).
+**DittoMock** es un servidor simulador (*Mock Hub*) local y dinámico desarrollado en Python, diseñado para desacoplar el desarrollo y testing de microservicios cuando los servicios aguas arriba aún no están implementados, están inestables o requieren simular respuestas específicas (éxitos, errores de negocio, caídas o latencia).
 
 Funciona como una aplicación de escritorio liviana en segundo plano alojada en la bandeja del sistema (*System Tray*), persistiendo toda su configuración y auditoría de tráfico en una base de datos SQLite local sin necesidad de contenedores Docker ni configuraciones externas.
 
@@ -12,7 +16,7 @@ Funciona como una aplicación de escritorio liviana en segundo plano alojada en 
 * **Persistencia:** SQLite + SQLAlchemy ORM (`service_doppel.db`)
 * **Interfaz de Control:** Panel Web embebido (`static/index.html`) servido en `/_admin`
 * **Integración Desktop:** `pystray` + `Pillow` (ejecución silenciosa en el reloj del sistema)
-* **Empaquetado:** PyInstaller (`ServiceDoppel.exe` autónomo)
+* **Empaquetado:** PyInstaller (`DittoMock.exe` autónomo)
 
 ---
 
@@ -35,7 +39,7 @@ Funciona como una aplicación de escritorio liviana en segundo plano alojada en 
 ```text
 service_doppel/
 ├── main.py                  # Punto de entrada: inicializa SQLite, Uvicorn y System Tray
-├── ServiceDoppel.spec       # Configuración de empaquetado para PyInstaller
+├── DittoMock.spec       # Configuración de empaquetado para PyInstaller
 ├── requirements.txt         # Dependencias del proyecto
 ├── resource/
 │   └── icon.png             # Ícono para la bandeja del sistema
@@ -65,17 +69,17 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Al iniciar, aparecerá el ícono de **ServiceDoppel** junto al reloj de Windows. Haz clic derecho sobre él y selecciona **Abrir Panel (:8081)** (o ingresa a `http://localhost:8081/_admin`).
+Al iniciar, aparecerá el ícono de **DittoMock** junto al reloj de Windows. Haz clic derecho sobre él y selecciona **Abrir Panel (:8081)** (o ingresa a `http://localhost:8081/_admin`).
 
 ### 2. Compilar Ejecutable Standalone (`.exe`)
 
 Para generar el ejecutable independiente y correrlo sin tener VS Code ni consolas abiertas:
 
 ```powershell
-pyinstaller --clean ServiceDoppel.spec
+pyinstaller --clean DittoMock.spec
 ```
 
-El binario se generará en `dist/ServiceDoppel.exe`. Al ejecutarlo, creará el archivo `service_doppel.db` en el mismo directorio donde esté ubicado el `.exe`.
+El binario se generará en `dist/DittoMock.exe`. Al ejecutarlo, creará el archivo `service_doppel.db` en el mismo directorio donde esté ubicado el `.exe`.
 
 ---
 

@@ -2,11 +2,13 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <title>ServiceDoppel - Control Panel</title>
+    <title>DittoMock - Control Panel</title>
+    <link rel="icon" type="image/png" href="/_admin/icon.png" />
     <style>
       :root {
         --bg: #0f172a;
         --card: #1e293b;
+        --card-inner: #162032;
         --border: #334155;
         --text: #f8fafc;
         --muted: #94a3b8;
@@ -25,7 +27,7 @@
         padding: 25px;
       }
       .container {
-        max-width: 1200px;
+        max-width: 1260px;
         margin: 0 auto;
       }
       .header-bar {
@@ -54,7 +56,8 @@
       }
       h1,
       h2,
-      h3 {
+      h3,
+      h4 {
         color: var(--accent);
         margin-top: 0;
       }
@@ -73,6 +76,7 @@
         cursor: pointer;
         border-bottom: 3px solid transparent;
         font-size: 15px;
+        margin-top: 0;
       }
       .tab-btn.active {
         color: var(--accent);
@@ -89,12 +93,17 @@
         border: 1px solid var(--border);
         border-radius: 8px;
         padding: 20px;
-        margin-bottom: 20px;
+        margin-bottom: 18px;
       }
       .grid-2 {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 20px;
+        gap: 18px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 14px;
       }
       label {
         display: block;
@@ -114,6 +123,11 @@
         border-radius: 4px;
         box-sizing: border-box;
         margin-top: 4px;
+        font-family: inherit;
+      }
+      textarea {
+        font-family: "Consolas", monospace;
+        font-size: 12px;
       }
       button {
         background: var(--primary);
@@ -129,7 +143,7 @@
         opacity: 0.9;
       }
       .btn-sm {
-        padding: 4px 8px;
+        padding: 4px 9px;
         font-size: 11px;
         margin-top: 0;
       }
@@ -138,6 +152,14 @@
       }
       .btn-warn {
         background: var(--warn);
+      }
+      .btn-success {
+        background: var(--success);
+        color: #06281e;
+      }
+      .btn-ghost {
+        background: #334155;
+        color: #e2e8f0;
       }
       table {
         width: 100%;
@@ -159,7 +181,8 @@
         color: var(--muted);
       }
       .badge {
-        padding: 3px 7px;
+        display: inline-block;
+        padding: 2px 7px;
         border-radius: 4px;
         font-size: 11px;
         font-weight: bold;
@@ -171,6 +194,16 @@
       .bg-400 {
         background: #9f1239;
         color: #fda4af;
+      }
+      .bg-type {
+        background: #1e3a8a;
+        color: #93c5fd;
+        border: 1px solid #2563eb;
+      }
+      .bg-label {
+        background: #312e81;
+        color: #c7d2fe;
+        border: 1px solid #4f46e5;
       }
       .pill {
         display: inline-flex;
@@ -219,15 +252,86 @@
         white-space: pre-wrap;
         word-break: break-word;
       }
-      /* Modal de Edición */
+
+      /* Agrupación colapsable por servicio */
+      .svc-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+        user-select: none;
+        gap: 10px;
+      }
+      .svc-header:hover h2 {
+        color: #7dd3fc;
+      }
+      .svc-body.collapsed {
+        display: none;
+      }
+      .filter-toolbar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+        align-items: center;
+      }
+      .filter-toolbar input {
+        margin-top: 0;
+        flex: 1;
+      }
+
+      /* Estilo Postman para Contrato de Entrada */
+      .postman-box {
+        background: var(--card-inner);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px;
+        margin-top: 12px;
+      }
+      .radio-group {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .radio-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        color: var(--text);
+        cursor: pointer;
+        margin: 0;
+      }
+      .radio-item input {
+        width: auto;
+        margin: 0;
+      }
+      .kv-table {
+        margin-top: 8px;
+      }
+      .kv-table th,
+      .kv-table td {
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+      .kv-table input[type="text"] {
+        margin: 0;
+        padding: 5px 7px;
+        font-size: 12px;
+      }
+
+      /* Modal de Edición Amplio */
       .modal-backdrop {
         display: none;
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.75);
+        background: rgba(0, 0, 0, 0.78);
         align-items: center;
         justify-content: center;
         z-index: 100;
+        padding: 20px;
       }
       .modal-backdrop.open {
         display: flex;
@@ -236,16 +340,32 @@
         background: var(--card);
         border: 1px solid var(--border);
         border-radius: 8px;
-        padding: 24px;
-        width: 480px;
-        max-width: 92%;
+        padding: 22px;
+        width: 960px;
+        max-width: 96%;
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+      .scenario-edit-card {
+        background: #0f172a;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 12px;
       }
     </style>
   </head>
   <body>
     <div class="container">
       <div class="header-bar">
-        <h1 style="margin: 0">🎭 ServiceDoppel</h1>
+        <h1 style="margin: 0; display: flex; align-items: center; gap: 12px; color: #e879f9;">
+          <img
+            src="/_admin/icon.png"
+            alt="DittoMock"
+            style="width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(232, 121, 249, 0.35));"
+          />
+          <span>DittoMock</span>
+        </h1>
         <div class="port-box">
           <span
             >Puerto activo:
@@ -272,57 +392,162 @@
         </button>
       </div>
 
-      <!-- TAB 1: LISTA DE ENDPOINTS Y CONTROL EN VIVO -->
+      <!-- TAB 1: LISTA DE ENDPOINTS AGRUPADOS POR MICROSERVICIO -->
       <div id="tab-board" class="tab-content active">
+        <div class="filter-toolbar">
+          <input
+            type="text"
+            id="boardSearchInput"
+            placeholder="🔍 Filtrar por microservicio, etiqueta (ej: POLIZA, SINIESTRO), ruta o método..."
+            onkeyup="renderBoard()"
+          />
+          <button class="btn-sm btn-ghost" onclick="toggleAllServices(false)">
+            Expandir todos
+          </button>
+          <button class="btn-sm btn-ghost" onclick="toggleAllServices(true)">
+            Colapsar todos
+          </button>
+        </div>
         <div id="boardContainer">Cargando...</div>
       </div>
 
       <!-- TAB 2: ALTAS -->
       <div id="tab-config" class="tab-content">
-        <div class="grid-2">
-          <div class="card">
-            <h3>1. Nuevo Microservicio</h3>
-            <label>Nombre (ej: siniestro-reclamo):</label>
-            <input type="text" id="svc_name" placeholder="siniestro-reclamo" />
-            <label>Descripción:</label>
-            <input
-              type="text"
-              id="svc_desc"
-              placeholder="Servicio de reclamos"
-            />
-            <button onclick="addService()">Guardar Servicio</button>
-          </div>
-          <div class="card">
-            <h3>2. Nuevo Endpoint y Contrato de Entrada</h3>
-            <label>Servicio:</label>
-            <select id="ep_svc"></select>
-            <div class="grid-2">
-              <div>
-                <label>Método:</label>
-                <select id="ep_method">
-                  <option>POST</option>
-                  <option>GET</option>
-                  <option>PUT</option>
-                  <option>DELETE</option>
-                </select>
-              </div>
-              <div>
-                <label>Ruta (ej: /gdr/terceros/patrocinios):</label>
-                <input
-                  type="text"
-                  id="ep_path"
-                  placeholder="/gdr/terceros/patrocinios"
-                />
-              </div>
+        <div class="card">
+          <h3>1. Nuevo Microservicio</h3>
+          <div class="grid-3">
+            <div>
+              <label>Nombre (ej: self-authorization-server):</label>
+              <input
+                type="text"
+                id="svc_name"
+                placeholder="self-authorization-server"
+              />
             </div>
-            <label
-              >Parámetros obligatorios en entrada (separados por coma):</label
-            >
+            <div>
+              <label>Descripción:</label>
+              <input
+                type="text"
+                id="svc_desc"
+                placeholder="Servicio de autenticación OAuth2"
+              />
+            </div>
+            <div style="display: flex; align-items: flex-end">
+              <button style="width: 100%" onclick="addService()">
+                💾 Guardar Microservicio
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>2. Nuevo Endpoint y Contrato de Entrada (Estilo Postman)</h3>
+          <div class="grid-3">
+            <div>
+              <label>Microservicio:</label>
+              <select id="ep_svc"></select>
+            </div>
+            <div>
+              <label>Etiqueta / Variante (opcional):</label>
+              <input
+                type="text"
+                id="ep_label"
+                placeholder="ej: Token Póliza o Token Siniestro"
+              />
+            </div>
+            <div>
+              <label>Método HTTP:</label>
+              <select id="ep_method">
+                <option>POST</option>
+                <option>GET</option>
+                <option>PUT</option>
+                <option>DELETE</option>
+                <option>PATCH</option>
+              </select>
+            </div>
+          </div>
+
+          <label>Ruta Patrón (usa {param} para Path Variables):</label>
+          <input
+            type="text"
+            id="ep_path"
+            placeholder="ej: /self-authorization-server/oauth2/token  o  /siniestro/{anio}/{ramo}/{siniestro}/datos-vehiculo"
+          />
+
+          <div class="postman-box">
+            <label style="margin-top: 0; color: var(--accent)">
+              📌 Query Params obligatorios (separados por coma):
+            </label>
             <input
               type="text"
-              id="ep_req_fields"
-              placeholder="ej: nro_ticket, tipo_persona (vacío si no exige)"
+              id="ep_query_params"
+              placeholder="ej: cd_compania, tipo (dejar vacío si no exige Query Params)"
             />
+
+            <label style="margin-top: 14px; color: var(--accent)">
+              📦 Tipo de Body esperado:
+            </label>
+            <div class="radio-group" id="create_body_type_group">
+              <label class="radio-item"
+                ><input type="radio" name="create_bt" value="any" checked />
+                Cualquiera (Flexible)</label
+              >
+              <label class="radio-item"
+                ><input type="radio" name="create_bt" value="none" />
+                none (Sin body)</label
+              >
+              <label class="radio-item"
+                ><input type="radio" name="create_bt" value="raw" />
+                raw (JSON)</label
+              >
+              <label class="radio-item"
+                ><input
+                  type="radio"
+                  name="create_bt"
+                  value="x-www-form-urlencoded"
+                />
+                x-www-form-urlencoded</label
+              >
+              <label class="radio-item"
+                ><input type="radio" name="create_bt" value="form-data" />
+                form-data</label
+              >
+            </div>
+
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-top: 10px;
+              "
+            >
+              <span style="font-size: 12px; color: var(--muted); font-weight: bold">
+                🔑 Campos esperados en el Body (y valor discriminador si hay rutas repetidas):
+              </span>
+              <button
+                type="button"
+                class="btn-sm btn-ghost"
+                onclick="addKvRow('create_kv_tbody')"
+              >
+                + Agregar Campo
+              </button>
+            </div>
+
+            <table class="kv-table">
+              <thead>
+                <tr>
+                  <th style="width: 36%">Key (Nombre del campo)</th>
+                  <th style="width: 16%; text-align: center">¿Obligatorio?</th>
+                  <th style="width: 38%">
+                    Valor exacto esperado (opcional, para diferenciar variantes)
+                  </th>
+                  <th style="width: 10%; text-align: center">Quitar</th>
+                </tr>
+              </thead>
+              <tbody id="create_kv_tbody"></tbody>
+            </table>
+
             <label
               style="
                 display: flex;
@@ -333,11 +558,13 @@
               "
             >
               <input type="checkbox" id="ep_req_file" style="width: auto" />
-              Exigir archivo adjunto (multipart PDF)
+              Exigir archivo adjunto (multipart/form-data)
             </label>
-            <button onclick="addEndpoint()">Guardar Endpoint</button>
           </div>
+
+          <button onclick="addEndpoint()">💾 Guardar Endpoint</button>
         </div>
+
         <div class="card">
           <h3>3. Agregar Respuesta / Escenario (200, 400, 500...)</h3>
           <div class="grid-2">
@@ -348,7 +575,7 @@
               <input
                 type="text"
                 id="sc_name"
-                placeholder="ej: Respuesta OK 200 o Error Falta Reclamo"
+                placeholder="ej: Respuesta OK 200 o Error Credenciales"
               />
               <div class="grid-2">
                 <div>
@@ -366,11 +593,11 @@
               <textarea
                 id="sc_body"
                 rows="8"
-                placeholder='{\n  "resultado": "OK"\n}'
+                placeholder='{\n  "access_token": "mock-token-123",\n  "token_type": "Bearer",\n  "expires_in": 3598\n}'
               ></textarea>
             </div>
           </div>
-          <button onclick="addScenario()">Guardar Respuesta</button>
+          <button onclick="addScenario()">💾 Guardar Respuesta</button>
         </div>
       </div>
 
@@ -392,52 +619,218 @@
       </div>
     </div>
 
-    <!-- MODAL DE EDICIÓN DE ENDPOINT -->
+    <!-- MODAL DE EDICIÓN COMPLETA (ENDPOINT + CONTRATO + RESPUESTAS) -->
     <div id="editModal" class="modal-backdrop">
       <div class="modal-box">
-        <h3>✏️ Editar Endpoint</h3>
-        <input type="hidden" id="edit_ep_id" />
-        <label>Método HTTP:</label>
-        <select id="edit_ep_method">
-          <option>POST</option>
-          <option>GET</option>
-          <option>PUT</option>
-          <option>DELETE</option>
-        </select>
-        <label>Ruta Patrón:</label>
-        <input type="text" id="edit_ep_path" />
-        <label>Parámetros obligatorios (separados por coma):</label>
-        <input type="text" id="edit_ep_fields" />
-        <label
-          style="
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            margin-top: 12px;
-          "
-        >
-          <input type="checkbox" id="edit_ep_file" style="width: auto" /> Exigir
-          archivo adjunto (multipart)
-        </label>
         <div
           style="
             display: flex;
-            gap: 10px;
-            justify-content: flex-end;
-            margin-top: 18px;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+            margin-bottom: 14px;
           "
         >
-          <button style="background: #475569" onclick="closeEditModal()">
-            Cancelar
+          <h3 style="margin: 0">✏️ Editar Endpoint y Respuestas</h3>
+          <button class="btn-sm btn-ghost" onclick="closeEditModal()">✕</button>
+        </div>
+
+        <input type="hidden" id="edit_ep_id" />
+
+        <div class="grid-3">
+          <div>
+            <label>Microservicio:</label>
+            <select id="edit_ep_svc"></select>
+          </div>
+          <div>
+            <label>Etiqueta / Variante:</label>
+            <input
+              type="text"
+              id="edit_ep_label"
+              placeholder="ej: Token Póliza"
+            />
+          </div>
+          <div>
+            <label>Método HTTP:</label>
+            <select id="edit_ep_method">
+              <option>POST</option>
+              <option>GET</option>
+              <option>PUT</option>
+              <option>DELETE</option>
+              <option>PATCH</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Ruta Patrón:</label>
+        <input type="text" id="edit_ep_path" />
+
+        <div class="postman-box">
+          <label style="margin-top: 0; color: var(--accent)">
+            📌 Query Params obligatorios (separados por coma):
+          </label>
+          <input type="text" id="edit_ep_query_params" />
+
+          <label style="margin-top: 12px; color: var(--accent)">
+            📦 Tipo de Body esperado:
+          </label>
+          <div class="radio-group" id="edit_body_type_group">
+            <label class="radio-item"
+              ><input type="radio" name="edit_bt" value="any" /> Cualquiera
+              (Flexible)</label
+            >
+            <label class="radio-item"
+              ><input type="radio" name="edit_bt" value="none" /> none (Sin
+              body)</label
+            >
+            <label class="radio-item"
+              ><input type="radio" name="edit_bt" value="raw" /> raw
+              (JSON)</label
+            >
+            <label class="radio-item"
+              ><input
+                type="radio"
+                name="edit_bt"
+                value="x-www-form-urlencoded"
+              />
+              x-www-form-urlencoded</label
+            >
+            <label class="radio-item"
+              ><input type="radio" name="edit_bt" value="form-data" />
+              form-data</label
+            >
+          </div>
+
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-top: 10px;
+            "
+          >
+            <span style="font-size: 12px; color: var(--muted); font-weight: bold">
+              🔑 Campos esperados en el Body:
+            </span>
+            <button
+              type="button"
+              class="btn-sm btn-ghost"
+              onclick="addKvRow('edit_kv_tbody')"
+            >
+              + Agregar Campo
+            </button>
+          </div>
+
+          <table class="kv-table">
+            <thead>
+              <tr>
+                <th style="width: 36%">Key</th>
+                <th style="width: 16%; text-align: center">¿Obligatorio?</th>
+                <th style="width: 38%">Valor exacto esperado (opcional)</th>
+                <th style="width: 10%; text-align: center">Quitar</th>
+              </tr>
+            </thead>
+            <tbody id="edit_kv_tbody"></tbody>
+          </table>
+
+          <label
+            style="
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              cursor: pointer;
+              margin-top: 10px;
+            "
+          >
+            <input type="checkbox" id="edit_ep_file" style="width: auto" /> Exigir
+            archivo adjunto (multipart/form-data)
+          </label>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 12px">
+          <button onclick="saveEndpointEdit()">
+            💾 Guardar Cambios del Endpoint
           </button>
-          <button onclick="saveEndpointEdit()">Guardar Cambios</button>
+        </div>
+
+        <!-- SECCIÓN DE EDICIÓN DE RESPUESTAS DENTRO DEL MISMO MODAL -->
+        <div
+          style="
+            margin-top: 22px;
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+          "
+        >
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: 10px;
+            "
+          >
+            <h4 style="margin: 0">🎯 Respuestas / Escenarios del Endpoint</h4>
+            <button
+              type="button"
+              class="btn-sm btn-success"
+              onclick="toggleNewModalScenarioForm()"
+            >
+              + Nueva Respuesta aquí
+            </button>
+          </div>
+
+          <!-- Mini formulario rápido para agregar respuesta sin salir del modal -->
+          <div
+            id="modalNewScenarioBox"
+            class="scenario-edit-card"
+            style="display: none; border-color: var(--accent)"
+          >
+            <div class="grid-3">
+              <div>
+                <label style="margin-top: 0">Nombre:</label>
+                <input
+                  type="text"
+                  id="modal_new_sc_name"
+                  placeholder="ej: Respuesta OK"
+                />
+              </div>
+              <div>
+                <label style="margin-top: 0">Status HTTP:</label>
+                <input type="number" id="modal_new_sc_status" value="200" />
+              </div>
+              <div>
+                <label style="margin-top: 0">Delay (ms):</label>
+                <input type="number" id="modal_new_sc_delay" value="0" />
+              </div>
+            </div>
+            <label>JSON de Respuesta:</label>
+            <textarea
+              id="modal_new_sc_body"
+              rows="4"
+              placeholder='{"ok": true}'
+            ></textarea>
+            <div style="display: flex; gap: 8px; justify-content: flex-end">
+              <button
+                class="btn-sm btn-ghost"
+                onclick="toggleNewModalScenarioForm()"
+              >
+                Cancelar
+              </button>
+              <button class="btn-sm" onclick="createScenarioFromModal()">
+                Agregar Respuesta
+              </button>
+            </div>
+          </div>
+
+          <div id="editScenariosContainer"></div>
         </div>
       </div>
     </div>
 
     <script>
       let servicesData = [];
+      const collapsedServices = new Set();
 
       function switchTab(id, btn) {
         document
@@ -472,7 +865,7 @@
           body: JSON.stringify({ preferred_port: p }),
         }).then(() =>
           alert(
-            "Puerto preferido guardado. Se aplicará la próxima vez que reinicies ServiceDoppel.",
+            "Puerto preferido guardado. Se aplicará la próxima vez que reinicies DittoMock.",
           ),
         );
       }
@@ -488,37 +881,114 @@
           });
       }
 
+      function toggleServiceCollapse(svcId) {
+        if (collapsedServices.has(svcId)) {
+          collapsedServices.delete(svcId);
+        } else {
+          collapsedServices.add(svcId);
+        }
+        renderBoard();
+      }
+
+      function toggleAllServices(collapse) {
+        servicesData.forEach((s) => {
+          if (collapse) collapsedServices.add(s.id);
+          else collapsedServices.delete(s.id);
+        });
+        renderBoard();
+      }
+
+      function renderContractSummary(ep) {
+        const c = ep.expected_input || {};
+        const parts = [];
+        const bt = c.body_type || "any";
+        if (bt !== "any") {
+          parts.push(`<span class="badge bg-type">${bt}</span>`);
+        }
+        const qParams = c.query_params || [];
+        if (qParams.length) {
+          parts.push(`Query: <code>${qParams.join(", ")}</code>`);
+        }
+        const bFields = c.body_fields || [];
+        const legacy = c.required_fields || [];
+        if (bFields.length) {
+          const desc = bFields
+            .map(
+              (f) =>
+                `${f.key}${f.required ? "*" : ""}${f.match_value ? `="${f.match_value}"` : ""}`,
+            )
+            .join(", ");
+          parts.push(`Body: <code>${desc}</code>`);
+        } else if (legacy.length) {
+          parts.push(`Exige: <code>${legacy.join(", ")}</code>`);
+        }
+        if (c.require_file) {
+          parts.push(`<code>+ Archivo</code>`);
+        }
+        return parts.length
+          ? parts.join(" &nbsp;|&nbsp; ")
+          : '<span style="color:var(--muted);">Sin restricciones de entrada</span>';
+      }
+
       function renderBoard() {
         const div = document.getElementById("boardContainer");
+        const q = (
+          document.getElementById("boardSearchInput")?.value || ""
+        )
+          .toLowerCase()
+          .trim();
+
         if (!servicesData.length) {
           div.innerHTML =
             '<div class="card"><p>No hay servicios cargados. Ve a <strong>Nuevo Servicio / Endpoint</strong> para dar de alta tu primer mock.</p></div>';
           return;
         }
+
         let html = "";
         servicesData.forEach((s) => {
+          const svcMatches =
+            s.name.toLowerCase().includes(q) ||
+            (s.description || "").toLowerCase().includes(q);
+          const filteredEps = q
+            ? s.endpoints.filter(
+                (ep) =>
+                  svcMatches ||
+                  ep.path_pattern.toLowerCase().includes(q) ||
+                  ep.method.toLowerCase().includes(q) ||
+                  (ep.label || "").toLowerCase().includes(q),
+              )
+            : s.endpoints;
+
+          if (q && !svcMatches && !filteredEps.length) return;
+
+          const isCollapsed = !q && collapsedServices.has(s.id);
+          const arrow = isCollapsed ? "▶" : "▼";
+
           html += `<div class="card">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <h2>📦 ${s.name} <small style="color:var(--muted); font-size:13px;">${s.description || ""}</small></h2>
-                    <button class="btn-sm btn-danger" onclick="delService(${s.id})">Eliminar Servicio</button>
-                </div>`;
-          if (!s.endpoints.length) {
+                <div class="svc-header" onclick="toggleServiceCollapse(${s.id})">
+                    <h2 style="margin:0;">
+                        <span style="font-size:14px; margin-right:6px;">${arrow}</span>
+                        📦 ${s.name}
+                        <span class="badge" style="background:#0f172a; border:1px solid var(--border); color:var(--accent); margin-left:8px;">
+                          ${s.endpoints.length} endpoint${s.endpoints.length === 1 ? "" : "s"}
+                        </span>
+                        <small style="color:var(--muted); font-size:13px; font-weight:normal; margin-left:8px;">${s.description || ""}</small>
+                    </h2>
+                    <button class="btn-sm btn-danger" onclick="event.stopPropagation(); delService(${s.id})">Eliminar Servicio</button>
+                </div>
+                <div class="svc-body ${isCollapsed ? "collapsed" : ""}">`;
+
+          if (!filteredEps.length) {
             html +=
-              '<p style="color:var(--muted);">Sin endpoints configurados.</p>';
+              '<p style="color:var(--muted); margin-top:12px;">Sin endpoints configurados en este microservicio.</p>';
           } else {
             html +=
-              '<table><tr><th style="width:32%;">Endpoint & Contrato Entrada</th><th style="width:24%;">Modo de Respuesta</th><th style="width:44%;">Respuestas Configuradas</th></tr>';
-            s.endpoints.forEach((ep) => {
-              const reqFields = (ep.expected_input.required_fields || []).join(
-                ", ",
-              );
-              const reqFile = ep.expected_input.require_file
-                ? " + Archivo Adjunto"
+              '<table><tr><th style="width:36%;">Endpoint & Contrato Entrada</th><th style="width:24%;">Modo de Respuesta</th><th style="width:40%;">Respuestas Configuradas (Clic para activar)</th></tr>';
+            filteredEps.forEach((ep) => {
+              const labelBadge = ep.label
+                ? `<span class="badge bg-label" style="margin-bottom:4px;">🏷️ ${ep.label}</span><br>`
                 : "";
-              const contractTxt =
-                reqFields || reqFile
-                  ? `Exige: <code>${reqFields}${reqFile}</code>`
-                  : '<span style="color:var(--muted);">Sin validación de entrada</span>';
+              const contractTxt = renderContractSummary(ep);
 
               let pills = "";
               ep.scenarios.forEach((sc) => {
@@ -529,16 +999,19 @@
                             <span class="badge ${badgeCls}">${sc.status_code}</span>
                             <span>${sc.name}</span>
                             ${active ? "✅" : ""}
-                            <span style="color:#f87171; margin-left:4px;" onclick="event.stopPropagation(); delScenario(${sc.id})">✕</span>
+                            <span style="color:#f87171; margin-left:4px;" title="Eliminar respuesta" onclick="event.stopPropagation(); delScenario(${sc.id})">✕</span>
                         </div>`;
               });
 
+              const epEncoded = encodeURIComponent(JSON.stringify(ep));
+
               html += `<tr>
                         <td>
+                            ${labelBadge}
                             <strong>[${ep.method}]</strong> <code>${ep.path_pattern}</code><br>
-                            <small>${contractTxt}</small>
+                            <div style="margin-top:5px;"><small>${contractTxt}</small></div>
                             <div style="margin-top:8px; display:flex; gap:6px;">
-                                <button class="btn-sm btn-warn" onclick='openEditModal(${JSON.stringify(ep)})'>✏️ Editar</button>
+                                <button class="btn-sm btn-warn" onclick="openEditModal('${epEncoded}')">✏️ Editar Endpoint / Respuestas</button>
                                 <button class="btn-sm btn-danger" onclick="delEndpoint(${ep.id})">🗑️ Borrar</button>
                             </div>
                         </td>
@@ -554,25 +1027,102 @@
                                 ${ep.mode === "random" ? "Alterna aleatoriamente entre todos" : ""}
                             </small>
                         </td>
-                        <td>${pills || '<em style="color:var(--muted);">Agrega respuestas en la pestaña Nuevo Servicio</em>'}</td>
+                        <td>${pills || '<em style="color:var(--muted);">Sin respuestas. Haz clic en Editar para agregar.</em>'}</td>
                     </tr>`;
             });
             html += "</table>";
           }
-          html += "</div>";
+          html += "</div></div>";
         });
         div.innerHTML = html;
       }
 
-      function openEditModal(ep) {
+      /* --- Helpers para tabla dinámica de campos (estilo Postman) --- */
+      function addKvRow(
+        tbodyId,
+        key = "",
+        required = true,
+        matchValue = "",
+      ) {
+        const tbody = document.getElementById(tbodyId);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input type="text" class="kv-key" placeholder="ej: usuario" value="${key.replace(/"/g, "&quot;")}" /></td>
+          <td style="text-align:center; vertical-align:middle;"><input type="checkbox" class="kv-req" style="width:auto;" ${required ? "checked" : ""} /></td>
+          <td><input type="text" class="kv-val" placeholder="vacío = cualquier valor" value="${matchValue.replace(/"/g, "&quot;")}" /></td>
+          <td style="text-align:center; vertical-align:middle;"><button type="button" class="btn-sm btn-danger" onclick="this.closest('tr').remove()">✕</button></td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      function readKvRows(tbodyId) {
+        const rows = document.querySelectorAll(`#${tbodyId} tr`);
+        const fields = [];
+        rows.forEach((tr) => {
+          const k = tr.querySelector(".kv-key").value.trim();
+          if (!k) return;
+          fields.push({
+            key: k,
+            required: tr.querySelector(".kv-req").checked,
+            match_value: tr.querySelector(".kv-val").value.trim() || null,
+          });
+        });
+        return fields;
+      }
+
+      function getSelectedRadio(name) {
+        const el = document.querySelector(`input[name="${name}"]:checked`);
+        return el ? el.value : "any";
+      }
+
+      function setSelectedRadio(name, val) {
+        const el =
+          document.querySelector(`input[name="${name}"][value="${val}"]`) ||
+          document.querySelector(`input[name="${name}"][value="any"]`);
+        if (el) el.checked = true;
+      }
+
+      /* --- Modal de Edición Completa --- */
+      function openEditModal(epEncoded) {
+        const ep = JSON.parse(decodeURIComponent(epEncoded));
         document.getElementById("edit_ep_id").value = ep.id;
+
+        const editSvcSel = document.getElementById("edit_ep_svc");
+        editSvcSel.innerHTML = "";
+        servicesData.forEach((s) => {
+          editSvcSel.innerHTML += `<option value="${s.id}" ${s.id === ep.service_id ? "selected" : ""}>${s.name}</option>`;
+        });
+
+        document.getElementById("edit_ep_label").value = ep.label || "";
         document.getElementById("edit_ep_method").value = ep.method;
         document.getElementById("edit_ep_path").value = ep.path_pattern;
-        document.getElementById("edit_ep_fields").value = (
-          ep.expected_input.required_fields || []
+
+        const contract = ep.expected_input || {};
+        document.getElementById("edit_ep_query_params").value = (
+          contract.query_params || []
         ).join(", ");
+        setSelectedRadio("edit_bt", contract.body_type || "any");
+
+        const tbody = document.getElementById("edit_kv_tbody");
+        tbody.innerHTML = "";
+        if (contract.body_fields && contract.body_fields.length) {
+          contract.body_fields.forEach((f) =>
+            addKvRow("edit_kv_tbody", f.key, f.required, f.match_value || ""),
+          );
+        } else if (
+          contract.required_fields &&
+          contract.required_fields.length
+        ) {
+          contract.required_fields.forEach((k) =>
+            addKvRow("edit_kv_tbody", k, true, ""),
+          );
+        }
+
         document.getElementById("edit_ep_file").checked =
-          !!ep.expected_input.require_file;
+          !!contract.require_file;
+
+        document.getElementById("modalNewScenarioBox").style.display = "none";
+        renderModalScenarios(ep.scenarios || []);
         document.getElementById("editModal").classList.add("open");
       }
 
@@ -580,39 +1130,192 @@
         document.getElementById("editModal").classList.remove("open");
       }
 
+      function renderModalScenarios(scenarios) {
+        const container = document.getElementById("editScenariosContainer");
+        if (!scenarios.length) {
+          container.innerHTML =
+            '<p style="color:var(--muted);">Este endpoint todavía no tiene respuestas configuradas.</p>';
+          return;
+        }
+        let h = "";
+        scenarios.forEach((sc) => {
+          const prettyBody = JSON.stringify(sc.response_body || {}, null, 2);
+          h += `<div class="scenario-edit-card" id="sc_card_${sc.id}">
+            <div class="grid-3">
+              <div>
+                <label style="margin-top:0;">Nombre del escenario:</label>
+                <input type="text" id="edit_sc_name_${sc.id}" value="${sc.name.replace(/"/g, "&quot;")}" />
+              </div>
+              <div>
+                <label style="margin-top:0;">Status HTTP:</label>
+                <input type="number" id="edit_sc_status_${sc.id}" value="${sc.status_code}" />
+              </div>
+              <div>
+                <label style="margin-top:0;">Delay (ms):</label>
+                <input type="number" id="edit_sc_delay_${sc.id}" value="${sc.delay_ms}" />
+              </div>
+            </div>
+            <label>Payload JSON de Respuesta:</label>
+            <textarea id="edit_sc_body_${sc.id}" rows="5">${prettyBody}</textarea>
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+              <button type="button" class="btn-sm btn-danger" onclick="deleteScenarioFromModal(${sc.id})">🗑️ Eliminar</button>
+              <button type="button" class="btn-sm" onclick="saveScenarioEdit(${sc.id})">💾 Guardar esta Respuesta</button>
+            </div>
+          </div>`;
+        });
+        container.innerHTML = h;
+      }
+
       function saveEndpointEdit() {
         const id = document.getElementById("edit_ep_id").value;
-        const reqFields = document
-          .getElementById("edit_ep_fields")
+        const qParams = document
+          .getElementById("edit_ep_query_params")
           .value.split(",")
           .map((x) => x.trim())
           .filter(Boolean);
+
         fetch(`/_admin/api/endpoints/${id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            service_id: parseInt(document.getElementById("edit_ep_svc").value),
+            label: document.getElementById("edit_ep_label").value.trim() || null,
             method: document.getElementById("edit_ep_method").value,
             path_pattern: document.getElementById("edit_ep_path").value,
-            required_fields: reqFields,
+            body_type: getSelectedRadio("edit_bt"),
+            query_params: qParams,
+            body_fields: readKvRows("edit_kv_tbody"),
             require_file: document.getElementById("edit_ep_file").checked,
           }),
         }).then(() => {
-          closeEditModal();
           loadAll();
+          alert("Endpoint actualizado correctamente.");
         });
+      }
+
+      function saveScenarioEdit(scId) {
+        let bodyObj = {};
+        try {
+          const raw = document
+            .getElementById(`edit_sc_body_${scId}`)
+            .value.trim();
+          bodyObj = raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          return alert("El JSON de respuesta tiene un error de sintaxis.");
+        }
+
+        fetch(`/_admin/api/scenarios/${scId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById(`edit_sc_name_${scId}`).value,
+            status_code:
+              parseInt(
+                document.getElementById(`edit_sc_status_${scId}`).value,
+              ) || 200,
+            delay_ms:
+              parseInt(
+                document.getElementById(`edit_sc_delay_${scId}`).value,
+              ) || 0,
+            response_body: bodyObj,
+          }),
+        }).then(() => {
+          loadAll();
+          alert("Respuesta actualizada.");
+        });
+      }
+
+      function toggleNewModalScenarioForm() {
+        const box = document.getElementById("modalNewScenarioBox");
+        box.style.display = box.style.display === "none" ? "block" : "none";
+      }
+
+      function createScenarioFromModal() {
+        const epId = parseInt(document.getElementById("edit_ep_id").value);
+        let bodyObj = {};
+        try {
+          const raw = document.getElementById("modal_new_sc_body").value.trim();
+          bodyObj = raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          return alert("JSON inválido en la nueva respuesta.");
+        }
+
+        fetch("/_admin/api/scenarios", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint_id: epId,
+            name:
+              document.getElementById("modal_new_sc_name").value.trim() ||
+              "Nueva Respuesta",
+            status_code:
+              parseInt(document.getElementById("modal_new_sc_status").value) ||
+              200,
+            delay_ms:
+              parseInt(document.getElementById("modal_new_sc_delay").value) ||
+              0,
+            response_body: bodyObj,
+          }),
+        }).then(() => {
+          document.getElementById("modal_new_sc_name").value = "";
+          document.getElementById("modal_new_sc_body").value = "";
+          document.getElementById("modalNewScenarioBox").style.display = "none";
+          fetch("/_admin/api/services")
+            .then((r) => r.json())
+            .then((data) => {
+              servicesData = data;
+              renderBoard();
+              fillSelects();
+              for (const s of servicesData) {
+                const found = s.endpoints.find((e) => e.id === epId);
+                if (found) {
+                  renderModalScenarios(found.scenarios || []);
+                  break;
+                }
+              }
+            });
+        });
+      }
+
+      function deleteScenarioFromModal(scId) {
+        if (!confirm("¿Eliminar esta respuesta?")) return;
+        const epId = parseInt(document.getElementById("edit_ep_id").value);
+        fetch(`/_admin/api/scenarios/${scId}`, { method: "DELETE" }).then(
+          () => {
+            fetch("/_admin/api/services")
+              .then((r) => r.json())
+              .then((data) => {
+                servicesData = data;
+                renderBoard();
+                fillSelects();
+                for (const s of servicesData) {
+                  const found = s.endpoints.find((e) => e.id === epId);
+                  if (found) {
+                    renderModalScenarios(found.scenarios || []);
+                    break;
+                  }
+                }
+              });
+          },
+        );
       }
 
       function fillSelects() {
         const sSel = document.getElementById("ep_svc");
         const eSel = document.getElementById("sc_ep");
+        const prevSvc = sSel.value;
+        const prevEp = eSel.value;
         sSel.innerHTML = "";
         eSel.innerHTML = "";
         servicesData.forEach((s) => {
           sSel.innerHTML += `<option value="${s.id}">${s.name}</option>`;
           s.endpoints.forEach((ep) => {
-            eSel.innerHTML += `<option value="${ep.id}">${s.name} -> [${ep.method}] ${ep.path_pattern}</option>`;
+            const lbl = ep.label ? ` (${ep.label})` : "";
+            eSel.innerHTML += `<option value="${ep.id}">${s.name}${lbl} -> [${ep.method}] ${ep.path_pattern}</option>`;
           });
         });
+        if (prevSvc) sSel.value = prevSvc;
+        if (prevEp) eSel.value = prevEp;
       }
 
       function setBehavior(epId, mode, scId) {
@@ -637,30 +1340,37 @@
           document.getElementById("svc_name").value = "";
           document.getElementById("svc_desc").value = "";
           loadAll();
-          alert("Servicio creado");
+          alert("Microservicio creado");
         });
       }
 
       function addEndpoint() {
-        const reqFields = document
-          .getElementById("ep_req_fields")
+        const qParams = document
+          .getElementById("ep_query_params")
           .value.split(",")
           .map((x) => x.trim())
           .filter(Boolean);
+
         fetch("/_admin/api/endpoints", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             service_id: parseInt(document.getElementById("ep_svc").value),
+            label: document.getElementById("ep_label").value.trim() || null,
             method: document.getElementById("ep_method").value,
             path_pattern: document.getElementById("ep_path").value,
-            required_fields: reqFields,
+            body_type: getSelectedRadio("create_bt"),
+            query_params: qParams,
+            body_fields: readKvRows("create_kv_tbody"),
             require_file: document.getElementById("ep_req_file").checked,
           }),
         }).then(() => {
+          document.getElementById("ep_label").value = "";
           document.getElementById("ep_path").value = "";
-          document.getElementById("ep_req_fields").value = "";
+          document.getElementById("ep_query_params").value = "";
+          document.getElementById("create_kv_tbody").innerHTML = "";
           document.getElementById("ep_req_file").checked = false;
+          setSelectedRadio("create_bt", "any");
           loadAll();
           alert("Endpoint creado");
         });
