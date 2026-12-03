@@ -52,9 +52,17 @@ def find_available_port(start_port: int) -> int:
 
 
 def create_default_icon() -> Image.Image:
+    """Genera un ícono violeta estilo Ditto para la bandeja del sistema."""
     img = Image.new("RGB", (64, 64), color=(15, 23, 42))
     draw = ImageDraw.Draw(img)
-    draw.ellipse((10, 10, 54, 54), fill=(56, 189, 248))
+    # Silueta amorfa violeta claro (#c084fc)
+    draw.ellipse((8, 14, 56, 54), fill=(192, 132, 252), outline=(147, 51, 234), width=2)
+    draw.ellipse((14, 10, 34, 28), fill=(192, 132, 252))
+    draw.ellipse((32, 11, 50, 28), fill=(192, 132, 252))
+    # Ojitos puntuales y sonrisa característica
+    draw.ellipse((23, 27, 26, 30), fill=(15, 23, 42))
+    draw.ellipse((38, 27, 41, 30), fill=(15, 23, 42))
+    draw.arc((21, 32, 43, 42), start=10, end=170, fill=(15, 23, 42), width=2)
     return img
 
 
@@ -83,9 +91,9 @@ if __name__ == "__main__":
         tray_img = create_default_icon()
 
     icon = Icon(
-        "ServiceDoppel",
+        "DittoMock",
         tray_img,
-        f"ServiceDoppel (Puerto {ACTIVE_PORT})",
+        f"DittoMock (Puerto {ACTIVE_PORT})",
         menu=Menu(
             MenuItem(
                 f"Abrir Panel (:{ACTIVE_PORT})",
