@@ -1,4 +1,3 @@
-import json
 import os
 import sys
 from datetime import UTC, datetime
@@ -12,9 +11,13 @@ from sqlalchemy.orm import Session
 from src.db.database import SessionLocal
 from src.db.models import AppSetting, Endpoint, RequestLog, Scenario, Service
 from src.engine.dispatcher import render_response_body, resolve_scenario, simulate_delay
-from src.engine.matcher import match_request_endpoint, validate_incoming_payload
+from src.engine.matcher import (
+    extract_unified_data,
+    match_request_endpoint,
+    validate_incoming_payload,
+)
 
-app = FastAPI(title="ServiceDoppel")
+app = FastAPI(title="DittoMock")
 
 
 def get_index_html_path() -> str:
@@ -44,18 +47,31 @@ class ServiceCreate(BaseModel):
     description: str | None = None
 
 
+class BodyFieldRule(BaseModel):
+    key: str
+    required: bool = True
+    match_value: str | None = None
+
+
 class EndpointCreate(BaseModel):
     service_id: int
+    label: str | None = None
     method: str
     path_pattern: str
-    required_fields: list[str] = []
+    body_type: str = "any"  # none | raw | x-www-form-urlencoded | form-data | any
+    query_params: list[str] = []
+    body_fields: list[BodyFieldRule] = []
     require_file: bool = False
 
 
 class EndpointUpdate(BaseModel):
+    service_id: int | None = None
+    label: str | None = None
     method: str
     path_pattern: str
-    required_fields: list[str] = []
+    body_type: str = "any"
+    query_params: list[str] = []
+    body_fields: list[BodyFieldRule] = []
     require_file: bool = False
 
 
@@ -66,6 +82,14 @@ class EndpointModeUpdate(BaseModel):
 
 class ScenarioCreate(BaseModel):
     endpoint_id: int
+    name: str
+    status_code: int = 200
+    delay_ms: int = 0
+    weight: float = 1.0
+    response_body: dict[str, Any]
+
+
+class ScenarioUpdate(BaseModel):
     name: str
     status_code: int = 200
     delay_ms: int = 0
@@ -114,6 +138,7 @@ def list_services(db: DbSession):
                     "name": sc.name,
                     "status_code": sc.status_code,
                     "delay_ms": sc.delay_ms,
+                    "weight": sc.weight,
                     "response_body": sc.response_body,
                 }
                 for sc in ep.scenarios
@@ -121,6 +146,8 @@ def list_services(db: DbSession):
             eps.append(
                 {
                     "id": ep.id,
+                    "service_id": ep.service_id,
+                    "label": ep.label or "",
                     "method": ep.method,
                     "path_pattern": ep.path_pattern,
                     "expected_input": ep.expected_input or {},
@@ -160,6 +187,23 @@ def delete_service(service_id: int, db: DbSession):
     return {"success": True}
 
 
+def _build_expected_input(data: EndpointCreate | EndpointUpdate) -> dict[str, Any]:
+    return {
+        "body_type": data.body_type,
+        "query_params": [q.strip() for q in data.query_params if q.strip()],
+        "body_fields": [
+            {
+                "key": f.key.strip(),
+                "required": f.required,
+                "match_value": (f.match_value or "").strip(),
+            }
+            for f in data.body_fields
+            if f.key.strip()
+        ],
+        "require_file": data.require_file,
+    }
+
+
 @app.post("/_admin/api/endpoints")
 def create_endpoint(data: EndpointCreate, db: DbSession):
     path = data.path_pattern.strip()
@@ -167,12 +211,10 @@ def create_endpoint(data: EndpointCreate, db: DbSession):
         path = "/" + path
     ep = Endpoint(
         service_id=data.service_id,
+        label=(data.label or "").strip() or None,
         method=data.method.upper(),
         path_pattern=path,
-        expected_input={
-            "required_fields": [f.strip() for f in data.required_fields if f.strip()],
-            "require_file": data.require_file,
-        },
+        expected_input=_build_expected_input(data),
         mode="fixed",
     )
     db.add(ep)
@@ -188,12 +230,26 @@ def update_endpoint(endpoint_id: int, data: EndpointUpdate, db: DbSession):
     path = data.path_pattern.strip()
     if not path.startswith("/"):
         path = "/" + path
+    if data.service_id is not None:
+        ep.service_id = data.service_id
+    ep.label = (data.label or "").strip() or None
     ep.method = data.method.upper()
     ep.path_pattern = path
-    ep.expected_input = {
-        "required_fields": [f.strip() for f in data.required_fields if f.strip()],
-        "require_file": data.require_file,
-    }
+    ep.expected_input = _build_expected_input(data)
+    db.commit()
+    return {"success": True}
+
+
+@app.put("/_admin/api/scenarios/{scenario_id}")
+def update_scenario(scenario_id: int, data: ScenarioUpdate, db: DbSession):
+    sc = db.query(Scenario).filter(Scenario.id == scenario_id).first()
+    if not sc:
+        raise HTTPException(status_code=404, detail="Escenario no encontrado")
+    sc.name = data.name.strip()
+    sc.status_code = data.status_code
+    sc.delay_ms = data.delay_ms
+    sc.weight = data.weight
+    sc.response_body = data.response_body
     db.commit()
     return {"success": True}
 
@@ -283,6 +339,24 @@ def serve_admin_panel():
     return FileResponse(index_path, media_type="text/html")
 
 
+def get_resource_dir() -> str:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        base_path = sys._MEIPASS
+    else:
+        base_path = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        )
+    return os.path.join(base_path, "resource")
+
+
+@app.get("/_admin/icon.png", include_in_schema=False)
+def serve_admin_icon():
+    icon_path = os.path.join(get_resource_dir(), "icon.png")
+    if not os.path.exists(icon_path):
+        raise HTTPException(status_code=404, detail="Ícono no encontrado")
+    return FileResponse(icon_path, media_type="image/png")
+
+
 # --- Catch-All Router ---
 @app.api_route("/{full_path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
 async def catch_all_router(request: Request, full_path: str, db: DbSession):
@@ -310,18 +384,32 @@ async def catch_all_router(request: Request, full_path: str, db: DbSession):
         if body_bytes:
             raw_body = body_bytes.decode("utf-8", errors="replace")
 
-    endpoint, path_params = match_request_endpoint(db, method, full_path)
+    endpoint, path_params = match_request_endpoint(
+        db,
+        method,
+        full_path,
+        raw_body=raw_body,
+        form_fields=form_fields,
+        query_params=dict(request.query_params),
+        content_type=content_type,
+    )
     if not endpoint:
         return JSONResponse(
             status_code=404,
             content={
-                "error": f"ServiceDoppel: No existe mock para [{method}] /{full_path}"
+                "error": f"DittoMock: No existe mock para [{method}] /{full_path}"
             },
         )
 
     is_valid, error_msg = validate_incoming_payload(
-        endpoint, raw_body, form_fields, files_info, dict(request.query_params)
+        endpoint,
+        raw_body,
+        form_fields,
+        files_info,
+        dict(request.query_params),
+        content_type=content_type,
     )
+
     if not is_valid:
         audit = RequestLog(
             endpoint_id=endpoint.id,
@@ -341,7 +429,7 @@ async def catch_all_router(request: Request, full_path: str, db: DbSession):
             status_code=400,
             content={
                 "codigo": 400,
-                "descripcion": f"Validación ServiceDoppel: {error_msg}",
+                "descripcion": f"Validación DittoMock: {error_msg}",
             },
         )
 
@@ -352,17 +440,12 @@ async def catch_all_router(request: Request, full_path: str, db: DbSession):
             content={"error": "El endpoint no tiene escenarios configurados."},
         )
 
+    _, _, unified_req_data, _ = extract_unified_data(
+        raw_body, form_fields, dict(request.query_params), content_type
+    )
     incoming_data = {}
     incoming_data.update(path_params)
-    incoming_data.update(dict(request.query_params))
-    incoming_data.update(form_fields)
-    if raw_body:
-        try:
-            parsed_json = json.loads(raw_body)
-            if isinstance(parsed_json, dict):
-                incoming_data.update(parsed_json)
-        except json.JSONDecodeError:
-            pass
+    incoming_data.update(unified_req_data)
 
     final_body = render_response_body(
         scenario.response_body, incoming_data, scenario.status_code

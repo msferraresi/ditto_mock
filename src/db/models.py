@@ -40,6 +40,7 @@ class Endpoint(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     service_id = Column(Integer, ForeignKey("services.id"), nullable=False)
+    label = Column(String(120), nullable=True)
     method = Column(String(10), nullable=False, default="POST")
     path_pattern = Column(String(255), nullable=False)
     expected_input = Column(JSON, nullable=True, default=dict)
