@@ -39,19 +39,22 @@ Funciona como una aplicación de escritorio liviana en segundo plano alojada en 
 ```text
 ditto_mock/
 ├── main.py                  # Punto de entrada: inicializa SQLite, Uvicorn y System Tray
-├── DittoMock.spec       # Configuración de empaquetado para PyInstaller
+├── DittoMock.spec           # Configuración de empaquetado para PyInstaller
 ├── requirements.txt         # Dependencias del proyecto
 ├── resource/
 │   └── icon.png             # Ícono para la bandeja del sistema
 ├── static/
-│   └── index.html           # Panel de control web (UI)
+│   ├── index.html           # Estructura del panel de control web (UI)
+│   ├── styles.css           # Estilos del panel web
+│   └── app.js               # Lógica cliente, modales e importación masiva
 └── src/
     ├── db/
     │   ├── database.py      # Conexión SQLite compatible con PyInstaller
     │   └── models.py        # Modelos: AppSetting, Service, Endpoint, Scenario, RequestLog
     ├── engine/
-    │   ├── matcher.py       # Resolución de rutas por regex y validación de payload
-    │   └── dispatcher.py    # Selector de escenarios y simulación de latencia
+    │   ├── matcher.py       # Resolución de rutas por regex y validación de contratos
+    │   ├── dispatcher.py    # Selector de escenarios, placeholders dinámicos y latencia
+    │   └── importer.py      # Parser e importador masivo OpenAPI / Swagger / Postman
     └── server/
         └── app.py           # Endpoints administrativos (/_admin/api) y Catch-All Router
 ```
