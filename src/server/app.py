@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from datetime import UTC, datetime
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from src.db.database import SessionLocal
 from src.db.models import AppSetting, Endpoint, RequestLog, Scenario, Service
 from src.engine.dispatcher import render_response_body, resolve_scenario, simulate_delay
+from src.engine.importer import fetch_spec_from_url, import_specification
 from src.engine.matcher import (
     extract_unified_data,
     match_request_endpoint,
@@ -45,6 +47,11 @@ DbSession = Annotated[Session, Depends(get_db)]
 class ServiceCreate(BaseModel):
     name: str
     description: str | None = None
+
+
+class ServiceBulkPrefixUpdate(BaseModel):
+    old_prefix: str = ""
+    new_prefix: str = ""
 
 
 class BodyFieldRule(BaseModel):
@@ -101,7 +108,41 @@ class PortSettingUpdate(BaseModel):
     preferred_port: int
 
 
+class ImportSpecRequest(BaseModel):
+    url: str | None = None
+    raw_json: str | None = None
+    service_name: str | None = None
+    base_path: str | None = None
+    overwrite_existing: bool = False
+
+
 # --- Rutas Admin API ---
+@app.post("/_admin/api/import")
+def import_endpoints_from_spec(data: ImportSpecRequest, db: DbSession):
+    try:
+        if data.url and data.url.strip():
+            spec_dict = fetch_spec_from_url(data.url.strip())
+        elif data.raw_json and data.raw_json.strip():
+            spec_dict = json.loads(data.raw_json)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Debes ingresar una URL de Swagger/OpenAPI o pegar el contenido JSON.",
+            )
+        result = import_specification(
+            db,
+            spec_dict,
+            service_name=data.service_name,
+            base_path=data.base_path,
+            overwrite_existing=data.overwrite_existing,
+        )
+        return {"success": True, **result}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/_admin/api/settings/port")
 def get_port_settings(request: Request, db: DbSession):
     setting = db.query(AppSetting).filter(AppSetting.key == "preferred_port").first()
@@ -176,6 +217,69 @@ def create_service(data: ServiceCreate, db: DbSession):
     db.add(svc)
     db.commit()
     return {"success": True}
+
+
+class ServiceUpdate(BaseModel):
+    name: str
+    description: str | None = None
+
+
+@app.put("/_admin/api/services/{service_id}")
+def update_service(service_id: int, data: ServiceUpdate, db: DbSession):
+    svc = db.query(Service).filter(Service.id == service_id).first()
+    if not svc:
+        raise HTTPException(status_code=404, detail="Servicio no encontrado")
+
+    new_name = data.name.strip()
+    if not new_name:
+        raise HTTPException(
+            status_code=400, detail="El nombre del servicio no puede estar vacío"
+        )
+
+    duplicate = (
+        db.query(Service)
+        .filter(Service.name == new_name, Service.id != service_id)
+        .first()
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=400, detail="Ya existe otro servicio con ese nombre"
+        )
+
+    svc.name = new_name
+    svc.description = (data.description or "").strip() or None
+    db.commit()
+    return {"success": True}
+
+
+@app.put("/_admin/api/services/{service_id}/bulk-prefix")
+def bulk_update_service_prefix(
+    service_id: int, data: ServiceBulkPrefixUpdate, db: DbSession
+):
+    svc = db.query(Service).filter(Service.id == service_id).first()
+    if not svc:
+        raise HTTPException(status_code=404, detail="Servicio no encontrado")
+
+    old_p = (
+        ("/" + data.old_prefix.strip().strip("/")) if data.old_prefix.strip() else ""
+    )
+    new_p = (
+        ("/" + data.new_prefix.strip().strip("/")) if data.new_prefix.strip() else ""
+    )
+
+    updated = 0
+    for ep in svc.endpoints:
+        current = ep.path_pattern
+        if old_p and (current == old_p or current.startswith(old_p + "/")):
+            current = current[len(old_p) :] or "/"
+        if new_p and not (current == new_p or current.startswith(new_p + "/")):
+            current = f"{new_p}{current if current.startswith('/') else '/' + current}"
+        if current != ep.path_pattern:
+            ep.path_pattern = current
+            updated += 1
+
+    db.commit()
+    return {"success": True, "updated": updated}
 
 
 @app.delete("/_admin/api/services/{service_id}")
@@ -355,6 +459,22 @@ def serve_admin_icon():
     if not os.path.exists(icon_path):
         raise HTTPException(status_code=404, detail="Ícono no encontrado")
     return FileResponse(icon_path, media_type="image/png")
+
+
+@app.get("/_admin/app.js", include_in_schema=False)
+def serve_admin_js():
+    js_path = os.path.join(os.path.dirname(get_index_html_path()), "app.js")
+    if not os.path.exists(js_path):
+        raise HTTPException(status_code=404, detail="app.js no encontrado")
+    return FileResponse(js_path, media_type="application/javascript")
+
+
+@app.get("/_admin/styles.css", include_in_schema=False)
+def serve_admin_css():
+    css_path = os.path.join(os.path.dirname(get_index_html_path()), "styles.css")
+    if not os.path.exists(css_path):
+        raise HTTPException(status_code=404, detail="styles.css no encontrado")
+    return FileResponse(css_path, media_type="text/css")
 
 
 # --- Catch-All Router ---
