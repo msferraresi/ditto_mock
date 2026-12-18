@@ -1,11 +1,26 @@
 import json
 import re
+from datetime import datetime
 from typing import Any
 from urllib.parse import parse_qs
 
 from sqlalchemy.orm import Session
 
 from src.db.models import Endpoint, Service
+
+TYPE_KEYWORDS = {
+    "string",
+    "integer",
+    "int",
+    "long",
+    "number",
+    "float",
+    "double",
+    "boolean",
+    "date",
+    "datetime",
+    "uuid",
+}
 
 
 def pattern_to_regex(pattern: str) -> re.Pattern:
@@ -51,6 +66,94 @@ def extract_unified_data(
     unified.update(q_data)
     unified.update(b_data)
     return q_data, b_data, unified, json_malformed
+
+
+def _matches_type_token(token: str, value: Any) -> bool:
+    if value is None:
+        return True
+    if token == "string":
+        return isinstance(value, str)
+    if token in ("integer", "int", "long"):
+        return isinstance(value, int) and not isinstance(value, bool)
+    if token in ("number", "float", "double"):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if token == "boolean":
+        return isinstance(value, bool)
+    if token == "uuid":
+        return isinstance(value, str) and bool(
+            re.match(
+                r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                value,
+            )
+        )
+    if token == "date":
+        if not isinstance(value, str):
+            return False
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
+            try:
+                datetime.strptime(value, fmt)
+                return True
+            except ValueError:
+                continue
+        return False
+    if token == "datetime":
+        return isinstance(value, str) and ("T" in value or " " in value)
+    return True
+
+
+def _is_optional_spec(exp_val: Any) -> bool:
+    return isinstance(exp_val, str) and exp_val.strip().endswith("?")
+
+
+def validate_json_schema_example(
+    expected: Any,
+    actual: Any,
+    required_keys: set[str] | None = None,
+    path: str = "",
+) -> tuple[bool, str]:
+    """Valida recursivamente un body JSON contra un esquema clave-tipo (con '?' para opcionales)."""
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return False, f"Se esperaba un objeto JSON en '{path or 'root'}'"
+        for key, exp_val in expected.items():
+            full_key = f"{path}.{key}" if path else key
+            if key not in actual:
+                if _is_optional_spec(exp_val):
+                    continue  # Opcional por sufijo '?'
+                if required_keys and key in required_keys:
+                    return False, f"Falta el campo obligatorio '{full_key}'"
+                if (
+                    isinstance(exp_val, str)
+                    and exp_val.strip().lower() in TYPE_KEYWORDS
+                ):
+                    return False, f"Falta el campo obligatorio '{full_key}'"
+                continue
+            ok, err = validate_json_schema_example(exp_val, actual[key], None, full_key)
+            if not ok:
+                return False, err
+        return True, ""
+
+    if isinstance(expected, list):
+        if not isinstance(actual, list):
+            return False, f"Se esperaba un array en '{path}'"
+        if expected and actual:
+            for item in actual:
+                ok, err = validate_json_schema_example(
+                    expected[0], item, None, f"{path}[]"
+                )
+                if not ok:
+                    return False, err
+        return True, ""
+
+    if isinstance(expected, str):
+        clean_token = expected.strip().rstrip("?").lower()
+        if clean_token in TYPE_KEYWORDS:
+            if not _matches_type_token(clean_token, actual):
+                return False, f"El campo '{path}' debe ser de tipo '{clean_token}'"
+            return True, ""
+
+    # Valores literales concretos (ej: "DNI", 1, true) se aceptan como ejemplo
+    return True, ""
 
 
 def _score_endpoint_match(
@@ -133,7 +236,7 @@ def validate_incoming_payload(
     query_params: dict[str, Any],
     content_type: str = "",
 ) -> tuple[bool, str]:
-    """Valida el contrato de entrada (Params, Body Type, Campos obligatorios y Valores esperados)."""
+    """Valida el contrato de entrada (Params, Body Type, body_schema, Campos obligatorios y Valores esperados)."""
     contract = endpoint.expected_input or {}
     if not contract:
         return True, ""
@@ -152,7 +255,7 @@ def validate_incoming_payload(
                 False,
                 "Se esperaba un body JSON (raw) válido y llegó texto mal formado.",
             )
-        if contract.get("body_fields") and not b_data:
+        if (contract.get("body_fields") or contract.get("body_schema")) and not b_data:
             return False, "Se esperaba un body JSON (raw) con parámetros."
     elif body_type == "x-www-form-urlencoded":
         if "x-www-form-urlencoded" not in ct:
@@ -170,16 +273,19 @@ def validate_incoming_payload(
     if missing_q:
         return False, f"Faltan Query Params obligatorios: {', '.join(missing_q)}"
 
-    # 3. Validar Body Fields (nuevo formato estructurado)
+    # 3. Validar Body Fields (obligatorios y valores discriminadores)
     body_fields = contract.get("body_fields", [])
     missing_b = []
     mismatched_b = []
+    required_keys: set[str] = set()
 
     for field in body_fields:
         k = field.get("key")
         if not k:
             continue
         req = field.get("required", True)
+        if req:
+            required_keys.add(k)
         expected_val = str(field.get("match_value") or "").strip()
 
         if req and (k not in unified or unified[k] in (None, "")):
@@ -195,7 +301,14 @@ def validate_incoming_payload(
     if mismatched_b:
         return False, f"Valores de parámetros incorrectos: {', '.join(mismatched_b)}"
 
-    # 4. Retrocompatibilidad con formato anterior (required_fields plano)
+    # 4. Validar plantilla JSON (body_schema) por tipos de dato y sufijo '?'
+    body_schema = contract.get("body_schema")
+    if body_schema and isinstance(body_schema, (dict, list)) and b_data:
+        ok, err = validate_json_schema_example(body_schema, b_data, required_keys)
+        if not ok:
+            return False, err
+
+    # 5. Retrocompatibilidad con formato anterior (required_fields plano)
     legacy_required = contract.get("required_fields", [])
     missing_legacy = [
         f for f in legacy_required if f not in unified or unified[f] in (None, "")
@@ -203,7 +316,7 @@ def validate_incoming_payload(
     if missing_legacy:
         return False, f"Faltan parámetros obligatorios: {', '.join(missing_legacy)}"
 
-    # 5. Validar archivo adjunto
+    # 6. Validar archivo adjunto
     if contract.get("require_file") and not files_info:
         return (
             False,

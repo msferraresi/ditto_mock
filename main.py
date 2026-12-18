@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import os
 import socket
@@ -5,7 +6,8 @@ import sys
 import threading
 import webbrowser
 
-import uvicorn
+from hypercorn.asyncio import serve
+from hypercorn.config import Config
 from PIL import Image, ImageDraw, UnidentifiedImageError
 from pystray import Icon, Menu, MenuItem
 
@@ -72,7 +74,17 @@ def start_server(port: int):
             sys.stdout = stack.enter_context(open(os.devnull, "w", encoding="utf-8"))
         if sys.stderr is None:
             sys.stderr = stack.enter_context(open(os.devnull, "w", encoding="utf-8"))
-        uvicorn.run(app, host="0.0.0.0", port=port, log_config=None, access_log=False)
+
+        config = Config()
+        config.bind = [f"0.0.0.0:{port}"]
+        config.alpn_protocols = ["h2", "http/1.1"]
+        config.accesslog = None
+        config.errorlog = None
+
+        async def never_stop():
+            await asyncio.Event().wait()
+
+        asyncio.run(serve(app, config, shutdown_trigger=never_stop))
 
 
 if __name__ == "__main__":
