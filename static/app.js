@@ -80,16 +80,33 @@ function renderContractSummary(ep) {
   }
   const bFields = c.body_fields || [];
   const legacy = c.required_fields || [];
-  if (bFields.length) {
-    const desc = bFields
-      .map(
-        (f) =>
-          `${f.key}${f.required ? "*" : ""}${f.match_value ? `="${f.match_value}"` : ""}`,
-      )
-      .join(", ");
-    parts.push(`Body: <code>${desc}</code>`);
-  } else if (legacy.length) {
-    parts.push(`Exige: <code>${legacy.join(", ")}</code>`);
+  if (bt === "raw" && c.body_schema) {
+    const keys = Object.keys(c.body_schema);
+    if (keys.length) {
+      const reqCount = keys.filter(
+        (k) => !(typeof c.body_schema[k] === "string" && c.body_schema[k].trim().endsWith("?")),
+      ).length;
+      parts.push(
+        `<span class="badge bg-label">Schema: ${keys.length} campos (${reqCount} req.)</span>`,
+      );
+    } else {
+      parts.push(`<span class="badge bg-label">JSON Schema</span>`);
+    }
+  } else {
+    if (bFields.length) {
+      const desc = bFields
+        .map(
+          (f) =>
+            `${f.key}${f.required ? "*" : ""}${f.match_value ? `="${f.match_value}"` : ""}`,
+        )
+        .join(", ");
+      parts.push(`Body: <code>${desc}</code>`);
+    } else if (legacy.length) {
+      parts.push(`Exige: <code>${legacy.join(", ")}</code>`);
+    }
+    if (c.body_schema) {
+      parts.push(`<span class="badge bg-label">JSON Schema</span>`);
+    }
   }
   if (c.require_file) {
     parts.push(`<code>+ Archivo</code>`);
@@ -317,6 +334,18 @@ function setSelectedRadio(name, val) {
   if (el) el.checked = true;
 }
 
+function toggleBodyInputMode(prefix) {
+  const bt = getSelectedRadio(prefix === "create" ? "create_bt" : "edit_bt");
+  const kvSection = document.getElementById(`${prefix}_kv_section`);
+  const schemaSection = document.getElementById(`${prefix}_schema_section`);
+  if (kvSection) {
+    kvSection.style.display = bt === "raw" ? "none" : "block";
+  }
+  if (schemaSection) {
+    schemaSection.style.display = bt === "raw" ? "block" : "none";
+  }
+}
+
 /* --- Modal de Edición Completa --- */
 function openEditModal(epEncoded) {
   const ep = JSON.parse(decodeURIComponent(epEncoded));
@@ -351,6 +380,21 @@ function openEditModal(epEncoded) {
   }
 
   document.getElementById("edit_ep_file").checked = !!contract.require_file;
+
+  const schemaArea = document.getElementById("edit_ep_body_schema");
+  if (contract.body_schema) {
+    schemaArea.value = JSON.stringify(contract.body_schema, null, 2);
+  } else if (contract.body_fields && contract.body_fields.length) {
+    const autoSchema = {};
+    contract.body_fields.forEach((f) => {
+      autoSchema[f.key] = f.match_value || (f.required ? "string" : "string?");
+    });
+    schemaArea.value = JSON.stringify(autoSchema, null, 2);
+  } else {
+    schemaArea.value = "";
+  }
+
+  toggleBodyInputMode("edit");
 
   document.getElementById("modalNewScenarioBox").style.display = "none";
   renderModalScenarios(ep.scenarios || []);
@@ -399,11 +443,24 @@ function renderModalScenarios(scenarios) {
 
 function saveEndpointEdit() {
   const id = document.getElementById("edit_ep_id").value;
+  const bodyType = getSelectedRadio("edit_bt");
   const qParams = document
     .getElementById("edit_ep_query_params")
     .value.split(",")
     .map((x) => x.trim())
     .filter(Boolean);
+
+  let bodySchema = null;
+  const rawSchema = document
+    .getElementById("edit_ep_body_schema")
+    .value.trim();
+  if (rawSchema && bodyType === "raw") {
+    try {
+      bodySchema = JSON.parse(rawSchema);
+    } catch (e) {
+      return alert("El Esquema JSON del body tiene un error de sintaxis.");
+    }
+  }
 
   fetch(`/_admin/api/endpoints/${id}`, {
     method: "PUT",
@@ -413,9 +470,10 @@ function saveEndpointEdit() {
       label: document.getElementById("edit_ep_label").value.trim() || null,
       method: document.getElementById("edit_ep_method").value,
       path_pattern: document.getElementById("edit_ep_path").value,
-      body_type: getSelectedRadio("edit_bt"),
+      body_type: bodyType,
       query_params: qParams,
-      body_fields: readKvRows("edit_kv_tbody"),
+      body_fields: bodyType === "raw" ? [] : readKvRows("edit_kv_tbody"),
+      body_schema: bodySchema,
       require_file: document.getElementById("edit_ep_file").checked,
     }),
   }).then(() => {
@@ -567,11 +625,22 @@ function addService() {
 }
 
 function addEndpoint() {
+  const bodyType = getSelectedRadio("create_bt");
   const qParams = document
     .getElementById("ep_query_params")
     .value.split(",")
     .map((x) => x.trim())
     .filter(Boolean);
+
+  let bodySchema = null;
+  const rawSchema = document.getElementById("ep_body_schema").value.trim();
+  if (rawSchema && bodyType === "raw") {
+    try {
+      bodySchema = JSON.parse(rawSchema);
+    } catch (e) {
+      return alert("El Esquema JSON del body tiene un error de sintaxis.");
+    }
+  }
 
   fetch("/_admin/api/endpoints", {
     method: "POST",
@@ -581,9 +650,10 @@ function addEndpoint() {
       label: document.getElementById("ep_label").value.trim() || null,
       method: document.getElementById("ep_method").value,
       path_pattern: document.getElementById("ep_path").value,
-      body_type: getSelectedRadio("create_bt"),
+      body_type: bodyType,
       query_params: qParams,
-      body_fields: readKvRows("create_kv_tbody"),
+      body_fields: bodyType === "raw" ? [] : readKvRows("create_kv_tbody"),
+      body_schema: bodySchema,
       require_file: document.getElementById("ep_req_file").checked,
     }),
   }).then(() => {
@@ -591,8 +661,10 @@ function addEndpoint() {
     document.getElementById("ep_path").value = "";
     document.getElementById("ep_query_params").value = "";
     document.getElementById("create_kv_tbody").innerHTML = "";
+    document.getElementById("ep_body_schema").value = "";
     document.getElementById("ep_req_file").checked = false;
     setSelectedRadio("create_bt", "any");
+    toggleBodyInputMode("create");
     loadAll();
     alert("Endpoint creado");
   });
@@ -733,4 +805,7 @@ window.addEventListener("click", (e) => {
   if (e.target.id === "serviceModal") closeServiceModal();
 });
 
-window.onload = loadAll;
+window.onload = () => {
+  loadAll();
+  toggleBodyInputMode("create");
+};
