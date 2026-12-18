@@ -157,33 +157,46 @@
               📦 Tipo de Body esperado:
             </label>
             <div class="radio-group" id="create_body_type_group">
-              <label class="radio-item"><input type="radio" name="create_bt" value="any" checked /> Cualquiera (Flexible)</label>
-              <label class="radio-item"><input type="radio" name="create_bt" value="none" /> none (Sin body)</label>
-              <label class="radio-item"><input type="radio" name="create_bt" value="raw" /> raw (JSON)</label>
-              <label class="radio-item"><input type="radio" name="create_bt" value="x-www-form-urlencoded" /> x-www-form-urlencoded</label>
-              <label class="radio-item"><input type="radio" name="create_bt" value="form-data" /> form-data</label>
+              <label class="radio-item"><input type="radio" name="create_bt" value="any" checked onchange="toggleBodyInputMode('create')" /> Cualquiera (Flexible)</label>
+              <label class="radio-item"><input type="radio" name="create_bt" value="none" onchange="toggleBodyInputMode('create')" /> none (Sin body)</label>
+              <label class="radio-item"><input type="radio" name="create_bt" value="raw" onchange="toggleBodyInputMode('create')" /> raw (JSON)</label>
+              <label class="radio-item"><input type="radio" name="create_bt" value="x-www-form-urlencoded" onchange="toggleBodyInputMode('create')" /> x-www-form-urlencoded</label>
+              <label class="radio-item"><input type="radio" name="create_bt" value="form-data" onchange="toggleBodyInputMode('create')" /> form-data</label>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-              <span style="font-size: 12px; color: var(--muted); font-weight: bold">
-                🔑 Campos esperados en el Body (y valor discriminador si hay rutas repetidas):
-              </span>
-              <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('create_kv_tbody')">
-                + Agregar Campo
-              </button>
+            <div id="create_kv_section">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+                <span style="font-size: 12px; color: var(--muted); font-weight: bold">
+                  🔑 Campos esperados en el Body / Params (y valor discriminador si hay rutas repetidas):
+                </span>
+                <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('create_kv_tbody')">
+                  + Agregar Campo
+                </button>
+              </div>
+
+              <table class="kv-table">
+                <thead>
+                  <tr>
+                    <th style="width: 36%">Key (Nombre del campo)</th>
+                    <th style="width: 16%; text-align: center">¿Obligatorio?</th>
+                    <th style="width: 38%">Valor exacto esperado (opcional, para diferenciar variantes)</th>
+                    <th style="width: 10%; text-align: center">Quitar</th>
+                  </tr>
+                </thead>
+                <tbody id="create_kv_tbody"></tbody>
+              </table>
             </div>
 
-            <table class="kv-table">
-              <thead>
-                <tr>
-                  <th style="width: 36%">Key (Nombre del campo)</th>
-                  <th style="width: 16%; text-align: center">¿Obligatorio?</th>
-                  <th style="width: 38%">Valor exacto esperado (opcional, para diferenciar variantes)</th>
-                  <th style="width: 10%; text-align: center">Quitar</th>
-                </tr>
-              </thead>
-              <tbody id="create_kv_tbody"></tbody>
-            </table>
+            <div id="create_schema_section" style="display: none;">
+              <label style="margin-top: 14px; color: var(--accent)">
+                📝 Esquema JSON esperado en el Body (usa "string", "integer", "long", "number", "double", "boolean", "date", "datetime", "uuid"; agrega <code>?</code> para opcionales):
+              </label>
+              <textarea
+                id="ep_body_schema"
+                rows="8"
+                placeholder='{&#10;  "id": "long",&#10;  "codigoCompania": "string",&#10;  "provincia": "integer",&#10;  "siniestroAbsorbido": "boolean?",&#10;  "core": ["string"]&#10;}'
+              ></textarea>
+            </div>
 
             <label class="checkbox-inline">
               <input type="checkbox" id="ep_req_file" />
@@ -278,29 +291,42 @@
 
           <label style="margin-top: 12px; color: var(--accent)">📦 Tipo de Body esperado:</label>
           <div class="radio-group" id="edit_body_type_group">
-            <label class="radio-item"><input type="radio" name="edit_bt" value="any" /> Cualquiera (Flexible)</label>
-            <label class="radio-item"><input type="radio" name="edit_bt" value="none" /> none (Sin body)</label>
-            <label class="radio-item"><input type="radio" name="edit_bt" value="raw" /> raw (JSON)</label>
-            <label class="radio-item"><input type="radio" name="edit_bt" value="x-www-form-urlencoded" /> x-www-form-urlencoded</label>
-            <label class="radio-item"><input type="radio" name="edit_bt" value="form-data" /> form-data</label>
+            <label class="radio-item"><input type="radio" name="edit_bt" value="any" onchange="toggleBodyInputMode('edit')" /> Cualquiera (Flexible)</label>
+            <label class="radio-item"><input type="radio" name="edit_bt" value="none" onchange="toggleBodyInputMode('edit')" /> none (Sin body)</label>
+            <label class="radio-item"><input type="radio" name="edit_bt" value="raw" onchange="toggleBodyInputMode('edit')" /> raw (JSON)</label>
+            <label class="radio-item"><input type="radio" name="edit_bt" value="x-www-form-urlencoded" onchange="toggleBodyInputMode('edit')" /> x-www-form-urlencoded</label>
+            <label class="radio-item"><input type="radio" name="edit_bt" value="form-data" onchange="toggleBodyInputMode('edit')" /> form-data</label>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-            <span style="font-size: 12px; color: var(--muted); font-weight: bold">🔑 Campos esperados en el Body:</span>
-            <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('edit_kv_tbody')">+ Agregar Campo</button>
+          <div id="edit_kv_section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+              <span style="font-size: 12px; color: var(--muted); font-weight: bold">🔑 Campos esperados en el Body / Params:</span>
+              <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('edit_kv_tbody')">+ Agregar Campo</button>
+            </div>
+
+            <table class="kv-table">
+              <thead>
+                <tr>
+                  <th style="width: 36%">Key</th>
+                  <th style="width: 16%; text-align: center">¿Obligatorio?</th>
+                  <th style="width: 38%">Valor exacto esperado (opcional)</th>
+                  <th style="width: 10%; text-align: center">Quitar</th>
+                </tr>
+              </thead>
+              <tbody id="edit_kv_tbody"></tbody>
+            </table>
           </div>
 
-          <table class="kv-table">
-            <thead>
-              <tr>
-                <th style="width: 36%">Key</th>
-                <th style="width: 16%; text-align: center">¿Obligatorio?</th>
-                <th style="width: 38%">Valor exacto esperado (opcional)</th>
-                <th style="width: 10%; text-align: center">Quitar</th>
-              </tr>
-            </thead>
-            <tbody id="edit_kv_tbody"></tbody>
-          </table>
+          <div id="edit_schema_section" style="display: none;">
+            <label style="margin-top: 14px; color: var(--accent)">
+              📝 Esquema JSON esperado en el Body (usa "string", "integer", "long", "number", "double", "boolean", "date", "datetime", "uuid"; agrega <code>?</code> para opcionales):
+            </label>
+            <textarea
+              id="edit_ep_body_schema"
+              rows="9"
+              placeholder='{&#10;  "id": "long",&#10;  "codigoCompania": "string",&#10;  "provincia": "integer",&#10;  "siniestroAbsorbido": "boolean?"&#10;}'
+            ></textarea>
+          </div>
 
           <label class="checkbox-inline">
             <input type="checkbox" id="edit_ep_file" /> Exigir archivo adjunto (multipart/form-data)
@@ -394,7 +420,7 @@
         </div>
       </div>
     </div>
-    
+
     <script src="/_admin/app.js"></script>
   </body>
 </html>

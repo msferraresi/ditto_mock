@@ -185,6 +185,59 @@ def _schema_to_dittomock_body(
     return "string"
 
 
+def _schema_to_type_contract(
+    spec: dict[str, Any],
+    schema: dict[str, Any],
+    is_required: bool = True,
+    depth: int = 0,
+) -> Any:
+    if depth > 6 or not isinstance(schema, dict):
+        return "string" if is_required else "string?"
+
+    resolved = _resolve_ref(spec, schema)
+
+    if "allOf" in resolved:
+        merged: dict[str, Any] = {}
+        for sub in resolved["allOf"]:
+            sub_val = _schema_to_type_contract(spec, sub, True, depth + 1)
+            if isinstance(sub_val, dict):
+                merged.update(sub_val)
+        return merged
+
+    schema_type = resolved.get("type")
+    fmt = (resolved.get("format") or "").lower()
+    suffix = "" if is_required else "?"
+
+    if schema_type == "object" or "properties" in resolved:
+        props = resolved.get("properties", {})
+        req_set = set(resolved.get("required", []))
+        return {
+            k: _schema_to_type_contract(spec, v, k in req_set, depth + 1)
+            for k, v in props.items()
+        }
+
+    if schema_type == "array":
+        items = resolved.get("items", {})
+        return [_schema_to_type_contract(spec, items, True, depth + 1)]
+
+    if schema_type == "integer":
+        return ("long" if fmt == "int64" else "integer") + suffix
+    if schema_type == "number":
+        return ("double" if fmt in ("double", "float") else "number") + suffix
+    if schema_type == "boolean":
+        return "boolean" + suffix
+    if schema_type == "string":
+        if fmt == "uuid":
+            return "uuid" + suffix
+        if fmt == "date":
+            return "date" + suffix
+        if fmt in ("date-time", "datetime"):
+            return "datetime" + suffix
+        return "string" + suffix
+
+    return "string" + suffix
+
+
 def _parse_openapi(
     spec: dict[str, Any],
     db: Session,
@@ -224,43 +277,75 @@ def _parse_openapi(
                 continue
 
             all_params = path_level_params + op.get("parameters", [])
-            q_params = [
-                p["name"]
-                for p in all_params
-                if isinstance(p, dict) and p.get("in") == "query" and p.get("required")
-            ]
-
+            q_params: list[str] = []
             body_type = "none"
             body_fields: list[dict[str, Any]] = []
             require_file = False
+            expected_body_schema: Any = None
+
+            for p in all_params:
+                if isinstance(p, dict) and p.get("in") == "query":
+                    p_name = p.get("name")
+                    if not p_name:
+                        continue
+                    is_req = bool(p.get("required"))
+                    if is_req:
+                        q_params.append(p_name)
+                    body_fields.append(
+                        {
+                            "key": p_name,
+                            "required": is_req,
+                            "match_value": "",
+                        }
+                    )
 
             req_body = op.get("requestBody", {})
             if isinstance(req_body, dict) and "content" in req_body:
                 content = req_body["content"]
                 if "application/json" in content:
                     body_type = "raw"
-                    schema = _resolve_ref(
-                        spec, content["application/json"].get("schema", {})
-                    )
-                    for req_key in schema.get("required", []):
+                    json_media = content["application/json"]
+                    schema = _resolve_ref(spec, json_media.get("schema", {}))
+                    required_set = set(schema.get("required", []))
+                    props = schema.get("properties", {})
+
+                    # 1. Guarda TODOS los campos (obligatorios y opcionales)
+                    for prop_name in props.keys():
                         body_fields.append(
-                            {"key": req_key, "required": True, "match_value": ""}
+                            {
+                                "key": prop_name,
+                                "required": prop_name in required_set,
+                                "match_value": "",
+                            }
                         )
+
+                    # 2. Genera el contrato JSON clave -> tipo ('?' si es opcional)
+                    expected_body_schema = _schema_to_type_contract(
+                        spec, schema, is_required=True
+                    )
+
                 elif "application/x-www-form-urlencoded" in content:
                     body_type = "x-www-form-urlencoded"
                     schema = _resolve_ref(
                         spec,
                         content["application/x-www-form-urlencoded"].get("schema", {}),
                     )
-                    for req_key in schema.get("required", []):
+                    required_set = set(schema.get("required", []))
+                    props = schema.get("properties", {})
+                    for prop_name in props.keys():
                         body_fields.append(
-                            {"key": req_key, "required": True, "match_value": ""}
+                            {
+                                "key": prop_name,
+                                "required": prop_name in required_set,
+                                "match_value": "",
+                            }
                         )
                 elif "multipart/form-data" in content:
                     body_type = "form-data"
                     schema = _resolve_ref(
                         spec, content["multipart/form-data"].get("schema", {})
                     )
+                    required_set = set(schema.get("required", []))
                     props = schema.get("properties", {})
                     for prop_k, prop_v in props.items():
                         if (
@@ -268,10 +353,24 @@ def _parse_openapi(
                             and prop_v.get("format") == "binary"
                         ):
                             require_file = True
-                        elif prop_k in schema.get("required", []):
+                        else:
                             body_fields.append(
-                                {"key": prop_k, "required": True, "match_value": ""}
+                                {
+                                    "key": prop_k,
+                                    "required": prop_k in required_set,
+                                    "match_value": "",
+                                }
                             )
+
+            # Soporte Swagger 2.0 (cuando el body viene en parameters con in == "body")
+            if expected_body_schema is None:
+                for p in all_params:
+                    if isinstance(p, dict) and p.get("in") == "body" and "schema" in p:
+                        body_type = "raw"
+                        expected_body_schema = _schema_to_type_contract(
+                            spec, p["schema"], is_required=True
+                        )
+                        break
 
             existing_ep = (
                 db.query(Endpoint)
@@ -298,6 +397,7 @@ def _parse_openapi(
                     "body_type": body_type,
                     "query_params": q_params,
                     "body_fields": body_fields,
+                    "body_schema": expected_body_schema,
                     "require_file": require_file,
                 },
                 mode="fixed",
@@ -416,9 +516,16 @@ def _parse_postman(
             mode = body_obj.get("mode", "") if isinstance(body_obj, dict) else ""
             body_type = "none"
             body_fields: list[dict[str, Any]] = []
+            expected_body_schema: Any = None
 
             if mode == "raw":
                 body_type = "raw"
+                raw_str = body_obj.get("raw", "")
+                if raw_str:
+                    try:
+                        expected_body_schema = json.loads(raw_str)
+                    except json.JSONDecodeError:
+                        expected_body_schema = None
             elif mode == "urlencoded":
                 body_type = "x-www-form-urlencoded"
                 for kv in body_obj.get("urlencoded", []):
@@ -457,6 +564,7 @@ def _parse_postman(
                     "body_type": body_type,
                     "query_params": [],
                     "body_fields": body_fields,
+                    "body_schema": expected_body_schema,
                     "require_file": False,
                 },
                 mode="fixed",
