@@ -108,6 +108,10 @@ class PortSettingUpdate(BaseModel):
     preferred_port: int
 
 
+class LanguageSettingUpdate(BaseModel):
+    language: str
+
+
 class ImportSpecRequest(BaseModel):
     url: str | None = None
     raw_json: str | None = None
@@ -164,6 +168,27 @@ def update_port_settings(data: PortSettingUpdate, db: DbSession):
         db.add(AppSetting(key="preferred_port", value=str(data.preferred_port)))
     db.commit()
     return {"success": True}
+
+
+@app.get("/_admin/api/settings/language")
+def get_language_settings(db: DbSession):
+    setting = db.query(AppSetting).filter(AppSetting.key == "language").first()
+    lang = setting.value if setting and setting.value in ("en", "es") else "es"
+    return {"language": lang}
+
+
+@app.put("/_admin/api/settings/language")
+def update_language_settings(data: LanguageSettingUpdate, db: DbSession):
+    lang = data.language.strip().lower()
+    if lang not in ("en", "es"):
+        raise HTTPException(status_code=400, detail="El idioma debe ser 'en' o 'es'")
+    setting = db.query(AppSetting).filter(AppSetting.key == "language").first()
+    if setting:
+        setting.value = lang
+    else:
+        db.add(AppSetting(key="language", value=lang))
+    db.commit()
+    return {"success": True, "language": lang}
 
 
 @app.get("/_admin/api/services")
