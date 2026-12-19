@@ -14,22 +14,30 @@
           <span>DittoMock</span>
         </h1>
         <div class="port-box">
-          <span>Puerto activo: <strong id="activePortBadge" style="color: var(--success)">...</strong></span>
+          <span>
+            <span data-i18n="header.active_port">Puerto activo:</span>
+            <strong id="activePortBadge" style="color: var(--success)">...</strong>
+          </span>
           <span style="color: var(--border)">|</span>
-          <span>Preferido:</span>
+          <span data-i18n="header.preferred">Preferido:</span>
           <input type="number" id="prefPortInput" min="1024" max="65535" />
-          <button class="btn-sm" onclick="savePort()">Guardar</button>
+          <button class="btn-sm" onclick="savePort()" data-i18n="common.save">Guardar</button>
+          <span style="color: var(--border)">|</span>
+          <select id="langSelect" onchange="changeLanguage(this.value)" aria-label="Language" style="width: auto; margin: 0; padding: 4px 6px;">
+            <option value="es">ES</option>
+            <option value="en">EN</option>
+          </select>
         </div>
       </div>
 
       <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('tab-board', this)">
+        <button class="tab-btn active" onclick="switchTab('tab-board', this)" data-i18n="tabs.board">
           🎛️ Endpoints y Control
         </button>
-        <button class="tab-btn" onclick="switchTab('tab-config', this)">
+        <button class="tab-btn" onclick="switchTab('tab-config', this)" data-i18n="tabs.config">
           ➕ Nuevo Servicio / Endpoint
         </button>
-        <button class="tab-btn" onclick="switchTab('tab-logs', this)">
+        <button class="tab-btn" onclick="switchTab('tab-logs', this)" data-i18n="tabs.logs">
           🕵️ Monitor de Tráfico
         </button>
       </div>
@@ -40,26 +48,27 @@
           <input
             type="text"
             id="boardSearchInput"
+            data-i18n-placeholder="board.search_placeholder"
             placeholder="🔍 Filtrar por microservicio, etiqueta (ej: AUTH, ORDERS), ruta o método..."
             onkeyup="renderBoard()"
           />
-          <button class="btn-sm btn-ghost" onclick="toggleAllServices(false)">
+          <button class="btn-sm btn-ghost" onclick="toggleAllServices(false)" data-i18n="board.expand_all">
             Expandir todos
           </button>
-          <button class="btn-sm btn-ghost" onclick="toggleAllServices(true)">
+          <button class="btn-sm btn-ghost" onclick="toggleAllServices(true)" data-i18n="board.collapse_all">
             Colapsar todos
           </button>
         </div>
-        <div id="boardContainer">Cargando...</div>
+        <div id="boardContainer" data-i18n="common.loading">Cargando...</div>
       </div>
 
       <!-- TAB 2: ALTAS E IMPORTACIÓN -->
       <div id="tab-config" class="tab-content">
         <div class="card card-import">
-          <h3>⚡ Importación Masiva (Swagger / OpenAPI o Postman)</h3>
+          <h3 data-i18n="import.title">⚡ Importación Masiva (Swagger / OpenAPI o Postman)</h3>
           <div class="grid-2">
             <div>
-              <label>URL de Swagger UI o API Docs (ej: .../swagger-ui/index.html):</label>
+              <label data-i18n="import.url_label">URL de Swagger UI o API Docs (ej: .../swagger-ui/index.html):</label>
               <input
                 type="text"
                 id="imp_url"
@@ -67,21 +76,21 @@
               />
               <div class="grid-2">
                 <div>
-                  <label>Nombre del Microservicio (opcional):</label>
-                  <input type="text" id="imp_svc_name" placeholder="ej: orders-service" />
+                  <label data-i18n="import.svc_name_label">Nombre del Microservicio (opcional):</label>
+                  <input type="text" id="imp_svc_name" data-i18n-placeholder="import.svc_name_ph" placeholder="ej: orders-service" />
                 </div>
                 <div>
-                  <label>Base Path / Prefijo (opcional):</label>
-                  <input type="text" id="imp_base_path" placeholder="ej: /orders-api" />
+                  <label data-i18n="import.base_path_label">Base Path / Prefijo (opcional):</label>
+                  <input type="text" id="imp_base_path" data-i18n-placeholder="import.base_path_ph" placeholder="ej: /orders-api" />
                 </div>
               </div>
               <label class="checkbox-inline">
                 <input type="checkbox" id="imp_overwrite" />
-                Sobreescribir endpoints existentes si coinciden método y ruta
+                <span data-i18n="import.overwrite">Sobreescribir endpoints existentes si coinciden método y ruta</span>
               </label>
             </div>
             <div>
-              <label>O pega aquí el JSON crudo (Swagger/OpenAPI o Colección Postman):</label>
+              <label data-i18n="import.raw_json_label">O pega aquí el JSON crudo (Swagger/OpenAPI o Colección Postman):</label>
               <textarea
                 id="imp_raw_json"
                 rows="6"
@@ -89,24 +98,24 @@
               ></textarea>
             </div>
           </div>
-          <button class="btn-purple" onclick="importSpec()">
+          <button class="btn-purple" onclick="importSpec()" data-i18n="import.btn">
             🚀 Importar Endpoints Automáticamente
           </button>
         </div>
 
         <div class="card">
-          <h3>1. Nuevo Microservicio</h3>
+          <h3 data-i18n="svc.create_title">1. Nuevo Microservicio</h3>
           <div class="grid-3">
             <div>
-              <label>Nombre (ej: auth-service):</label>
+              <label data-i18n="svc.name_label">Nombre (ej: auth-service):</label>
               <input type="text" id="svc_name" placeholder="auth-service" />
             </div>
             <div>
-              <label>Descripción:</label>
-              <input type="text" id="svc_desc" placeholder="Servicio de autenticación OAuth2" />
+              <label data-i18n="svc.desc_label">Descripción:</label>
+              <input type="text" id="svc_desc" data-i18n-placeholder="svc.desc_ph" placeholder="Servicio de autenticación OAuth2" />
             </div>
             <div style="display: flex; align-items: flex-end">
-              <button style="width: 100%" onclick="addService()">
+              <button style="width: 100%" onclick="addService()" data-i18n="svc.save_btn">
                 💾 Guardar Microservicio
               </button>
             </div>
@@ -114,18 +123,18 @@
         </div>
 
         <div class="card">
-          <h3>2. Nuevo Endpoint y Contrato de Entrada (Estilo Postman)</h3>
+          <h3 data-i18n="ep.create_title">2. Nuevo Endpoint y Contrato de Entrada (Estilo Postman)</h3>
           <div class="grid-3">
             <div>
-              <label>Microservicio:</label>
+              <label data-i18n="ep.svc_label">Microservicio:</label>
               <select id="ep_svc"></select>
             </div>
             <div>
-              <label>Etiqueta / Variante (opcional):</label>
-              <input type="text" id="ep_label" placeholder="ej: Token Cliente A o Token Interno" />
+              <label data-i18n="ep.label_opt">Etiqueta / Variante (opcional):</label>
+              <input type="text" id="ep_label" data-i18n-placeholder="ep.label_ph" placeholder="ej: Token Cliente A o Token Interno" />
             </div>
             <div>
-              <label>Método HTTP:</label>
+              <label data-i18n="ep.method_label">Método HTTP:</label>
               <select id="ep_method">
                 <option>POST</option>
                 <option>GET</option>
@@ -136,29 +145,31 @@
             </div>
           </div>
 
-          <label>Ruta Patrón (usa {param} para Path Variables):</label>
+          <label data-i18n="ep.path_label">Ruta Patrón (usa {param} para Path Variables):</label>
           <input
             type="text"
             id="ep_path"
+            data-i18n-placeholder="ep.path_ph"
             placeholder="ej: /auth/oauth2/token  o  /api/v1/orders/{order_id}/items"
           />
 
           <div class="postman-box">
-            <label style="margin-top: 0; color: var(--accent)">
+            <label style="margin-top: 0; color: var(--accent)" data-i18n="ep.query_label">
               📌 Query Params obligatorios (separados por coma):
             </label>
             <input
               type="text"
               id="ep_query_params"
+              data-i18n-placeholder="ep.query_ph"
               placeholder="ej: company_id, status (dejar vacío si no exige Query Params)"
             />
 
-            <label style="margin-top: 14px; color: var(--accent)">
+            <label style="margin-top: 14px; color: var(--accent)" data-i18n="ep.body_type_label">
               📦 Tipo de Body esperado:
             </label>
             <div class="radio-group" id="create_body_type_group">
-              <label class="radio-item"><input type="radio" name="create_bt" value="any" checked onchange="toggleBodyInputMode('create')" /> Cualquiera (Flexible)</label>
-              <label class="radio-item"><input type="radio" name="create_bt" value="none" onchange="toggleBodyInputMode('create')" /> none (Sin body)</label>
+              <label class="radio-item"><input type="radio" name="create_bt" value="any" checked onchange="toggleBodyInputMode('create')" /> <span data-i18n="bt.any">Cualquiera (Flexible)</span></label>
+              <label class="radio-item"><input type="radio" name="create_bt" value="none" onchange="toggleBodyInputMode('create')" /> <span data-i18n="bt.none">none (Sin body)</span></label>
               <label class="radio-item"><input type="radio" name="create_bt" value="raw" onchange="toggleBodyInputMode('create')" /> raw (JSON)</label>
               <label class="radio-item"><input type="radio" name="create_bt" value="x-www-form-urlencoded" onchange="toggleBodyInputMode('create')" /> x-www-form-urlencoded</label>
               <label class="radio-item"><input type="radio" name="create_bt" value="form-data" onchange="toggleBodyInputMode('create')" /> form-data</label>
@@ -166,10 +177,10 @@
 
             <div id="create_kv_section">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-                <span style="font-size: 12px; color: var(--muted); font-weight: bold">
+                <span style="font-size: 12px; color: var(--muted); font-weight: bold" data-i18n="ep.kv_hint">
                   🔑 Campos esperados en el Body / Params (y valor discriminador si hay rutas repetidas):
                 </span>
-                <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('create_kv_tbody')">
+                <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('create_kv_tbody')" data-i18n="ep.add_field">
                   + Agregar Campo
                 </button>
               </div>
@@ -177,10 +188,10 @@
               <table class="kv-table">
                 <thead>
                   <tr>
-                    <th style="width: 36%">Key (Nombre del campo)</th>
-                    <th style="width: 16%; text-align: center">¿Obligatorio?</th>
-                    <th style="width: 38%">Valor exacto esperado (opcional, para diferenciar variantes)</th>
-                    <th style="width: 10%; text-align: center">Quitar</th>
+                    <th style="width: 36%" data-i18n="kv.key">Key (Nombre del campo)</th>
+                    <th style="width: 16%; text-align: center" data-i18n="kv.required">¿Obligatorio?</th>
+                    <th style="width: 38%" data-i18n="kv.value_opt">Valor exacto esperado (opcional, para diferenciar variantes)</th>
+                    <th style="width: 10%; text-align: center" data-i18n="kv.remove">Quitar</th>
                   </tr>
                 </thead>
                 <tbody id="create_kv_tbody"></tbody>
@@ -188,7 +199,7 @@
             </div>
 
             <div id="create_schema_section" style="display: none;">
-              <label style="margin-top: 14px; color: var(--accent)">
+              <label style="margin-top: 14px; color: var(--accent)" data-i18n-html="ep.schema_hint">
                 📝 Esquema JSON esperado en el Body (usa "string", "integer", "long", "number", "double", "boolean", "date", "datetime", "uuid"; agrega <code>?</code> para opcionales):
               </label>
               <textarea
@@ -200,21 +211,21 @@
 
             <label class="checkbox-inline">
               <input type="checkbox" id="ep_req_file" />
-              Exigir archivo adjunto (multipart/form-data)
+              <span data-i18n="ep.req_file">Exigir archivo adjunto (multipart/form-data)</span>
             </label>
           </div>
 
-          <button onclick="addEndpoint()">💾 Guardar Endpoint</button>
+          <button onclick="addEndpoint()" data-i18n="ep.save_btn">💾 Guardar Endpoint</button>
         </div>
 
         <div class="card">
-          <h3>3. Agregar Respuesta / Escenario (200, 400, 500...)</h3>
+          <h3 data-i18n="sc.create_title">3. Agregar Respuesta / Escenario (200, 400, 500...)</h3>
           <div class="grid-2">
             <div>
-              <label>Endpoint:</label>
+              <label data-i18n="sc.ep_label">Endpoint:</label>
               <select id="sc_ep"></select>
-              <label>Nombre identificador:</label>
-              <input type="text" id="sc_name" placeholder="ej: Respuesta OK 200 o Error Credenciales" />
+              <label data-i18n="sc.name_label">Nombre identificador:</label>
+              <input type="text" id="sc_name" data-i18n-placeholder="sc.name_ph" placeholder="ej: Respuesta OK 200 o Error Credenciales" />
               <div class="grid-2">
                 <div>
                   <label>HTTP Status Code:</label>
@@ -227,7 +238,7 @@
               </div>
             </div>
             <div>
-              <label>Payload JSON de Respuesta:</label>
+              <label data-i18n="sc.body_label">Payload JSON de Respuesta:</label>
               <textarea
                 id="sc_body"
                 rows="8"
@@ -235,7 +246,7 @@
               ></textarea>
             </div>
           </div>
-          <button onclick="addScenario()">💾 Guardar Respuesta</button>
+          <button onclick="addScenario()" data-i18n="sc.save_btn">💾 Guardar Respuesta</button>
         </div>
       </div>
 
@@ -243,8 +254,8 @@
       <div id="tab-logs" class="tab-content">
         <div class="card">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h3>📥 Últimas Peticiones Recibidas</h3>
-            <button class="btn-sm" onclick="loadLogs()">Refrescar</button>
+            <h3 data-i18n="logs.title">📥 Últimas Peticiones Recibidas</h3>
+            <button class="btn-sm" onclick="loadLogs()" data-i18n="logs.refresh">Refrescar</button>
           </div>
           <div id="logsContainer"></div>
         </div>
@@ -255,7 +266,7 @@
     <div id="editModal" class="modal-backdrop">
       <div class="modal-box">
         <div class="modal-header">
-          <h3 style="margin: 0">✏️ Editar Endpoint y Respuestas</h3>
+          <h3 style="margin: 0" data-i18n="modal.edit_title">✏️ Editar Endpoint y Respuestas</h3>
           <button class="btn-sm btn-ghost" onclick="closeEditModal()">✕</button>
         </div>
 
@@ -263,15 +274,15 @@
 
         <div class="grid-3">
           <div>
-            <label>Microservicio:</label>
+            <label data-i18n="ep.svc_label">Microservicio:</label>
             <select id="edit_ep_svc"></select>
           </div>
           <div>
-            <label>Etiqueta / Variante:</label>
-            <input type="text" id="edit_ep_label" placeholder="ej: Token Cliente A" />
+            <label data-i18n="ep.label_short">Etiqueta / Variante:</label>
+            <input type="text" id="edit_ep_label" data-i18n-placeholder="ep.label_ph_short" placeholder="ej: Token Cliente A" />
           </div>
           <div>
-            <label>Método HTTP:</label>
+            <label data-i18n="ep.method_label">Método HTTP:</label>
             <select id="edit_ep_method">
               <option>POST</option>
               <option>GET</option>
@@ -282,17 +293,17 @@
           </div>
         </div>
 
-        <label>Ruta Patrón:</label>
+        <label data-i18n="ep.path_short">Ruta Patrón:</label>
         <input type="text" id="edit_ep_path" />
 
         <div class="postman-box">
-          <label style="margin-top: 0; color: var(--accent)">📌 Query Params obligatorios (separados por coma):</label>
+          <label style="margin-top: 0; color: var(--accent)" data-i18n="ep.query_label">📌 Query Params obligatorios (separados por coma):</label>
           <input type="text" id="edit_ep_query_params" />
 
-          <label style="margin-top: 12px; color: var(--accent)">📦 Tipo de Body esperado:</label>
+          <label style="margin-top: 12px; color: var(--accent)" data-i18n="ep.body_type_label">📦 Tipo de Body esperado:</label>
           <div class="radio-group" id="edit_body_type_group">
-            <label class="radio-item"><input type="radio" name="edit_bt" value="any" onchange="toggleBodyInputMode('edit')" /> Cualquiera (Flexible)</label>
-            <label class="radio-item"><input type="radio" name="edit_bt" value="none" onchange="toggleBodyInputMode('edit')" /> none (Sin body)</label>
+            <label class="radio-item"><input type="radio" name="edit_bt" value="any" onchange="toggleBodyInputMode('edit')" /> <span data-i18n="bt.any">Cualquiera (Flexible)</span></label>
+            <label class="radio-item"><input type="radio" name="edit_bt" value="none" onchange="toggleBodyInputMode('edit')" /> <span data-i18n="bt.none">none (Sin body)</span></label>
             <label class="radio-item"><input type="radio" name="edit_bt" value="raw" onchange="toggleBodyInputMode('edit')" /> raw (JSON)</label>
             <label class="radio-item"><input type="radio" name="edit_bt" value="x-www-form-urlencoded" onchange="toggleBodyInputMode('edit')" /> x-www-form-urlencoded</label>
             <label class="radio-item"><input type="radio" name="edit_bt" value="form-data" onchange="toggleBodyInputMode('edit')" /> form-data</label>
@@ -300,17 +311,17 @@
 
           <div id="edit_kv_section">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-              <span style="font-size: 12px; color: var(--muted); font-weight: bold">🔑 Campos esperados en el Body / Params:</span>
-              <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('edit_kv_tbody')">+ Agregar Campo</button>
+              <span style="font-size: 12px; color: var(--muted); font-weight: bold" data-i18n="ep.kv_short">🔑 Campos esperados en el Body / Params:</span>
+              <button type="button" class="btn-sm btn-ghost" onclick="addKvRow('edit_kv_tbody')" data-i18n="ep.add_field">+ Agregar Campo</button>
             </div>
 
             <table class="kv-table">
               <thead>
                 <tr>
                   <th style="width: 36%">Key</th>
-                  <th style="width: 16%; text-align: center">¿Obligatorio?</th>
-                  <th style="width: 38%">Valor exacto esperado (opcional)</th>
-                  <th style="width: 10%; text-align: center">Quitar</th>
+                  <th style="width: 16%; text-align: center" data-i18n="kv.required">¿Obligatorio?</th>
+                  <th style="width: 38%" data-i18n="kv.value_short">Valor exacto esperado (opcional)</th>
+                  <th style="width: 10%; text-align: center" data-i18n="kv.remove">Quitar</th>
                 </tr>
               </thead>
               <tbody id="edit_kv_tbody"></tbody>
@@ -318,7 +329,7 @@
           </div>
 
           <div id="edit_schema_section" style="display: none;">
-            <label style="margin-top: 14px; color: var(--accent)">
+            <label style="margin-top: 14px; color: var(--accent)" data-i18n-html="ep.schema_hint">
               📝 Esquema JSON esperado en el Body (usa "string", "integer", "long", "number", "double", "boolean", "date", "datetime", "uuid"; agrega <code>?</code> para opcionales):
             </label>
             <textarea
@@ -329,18 +340,19 @@
           </div>
 
           <label class="checkbox-inline">
-            <input type="checkbox" id="edit_ep_file" /> Exigir archivo adjunto (multipart/form-data)
+            <input type="checkbox" id="edit_ep_file" />
+            <span data-i18n="ep.req_file">Exigir archivo adjunto (multipart/form-data)</span>
           </label>
         </div>
 
         <div style="display: flex; justify-content: flex-end; margin-top: 12px">
-          <button onclick="saveEndpointEdit()">💾 Guardar Cambios del Endpoint</button>
+          <button onclick="saveEndpointEdit()" data-i18n="modal.save_ep">💾 Guardar Cambios del Endpoint</button>
         </div>
 
         <div style="margin-top: 22px; border-top: 1px solid var(--border); padding-top: 16px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h4 style="margin: 0">🎯 Respuestas / Escenarios del Endpoint</h4>
-            <button type="button" class="btn-sm btn-success" onclick="toggleNewModalScenarioForm()">
+            <h4 style="margin: 0" data-i18n="modal.sc_title">🎯 Respuestas / Escenarios del Endpoint</h4>
+            <button type="button" class="btn-sm btn-success" onclick="toggleNewModalScenarioForm()" data-i18n="modal.new_sc_btn">
               + Nueva Respuesta aquí
             </button>
           </div>
@@ -348,8 +360,8 @@
           <div id="modalNewScenarioBox" class="scenario-edit-card" style="display: none; border-color: var(--accent)">
             <div class="grid-3">
               <div>
-                <label style="margin-top: 0">Nombre:</label>
-                <input type="text" id="modal_new_sc_name" placeholder="ej: Respuesta OK" />
+                <label style="margin-top: 0" data-i18n="modal.sc_name">Nombre:</label>
+                <input type="text" id="modal_new_sc_name" data-i18n-placeholder="modal.sc_name_ph" placeholder="ej: Respuesta OK" />
               </div>
               <div>
                 <label style="margin-top: 0">Status HTTP:</label>
@@ -360,11 +372,11 @@
                 <input type="number" id="modal_new_sc_delay" value="0" />
               </div>
             </div>
-            <label>JSON de Respuesta:</label>
+            <label data-i18n="modal.sc_json">JSON de Respuesta:</label>
             <textarea id="modal_new_sc_body" rows="4" placeholder='{"ok": true}'></textarea>
             <div style="display: flex; gap: 8px; justify-content: flex-end">
-              <button class="btn-sm btn-ghost" onclick="toggleNewModalScenarioForm()">Cancelar</button>
-              <button class="btn-sm" onclick="createScenarioFromModal()">Agregar Respuesta</button>
+              <button class="btn-sm btn-ghost" onclick="toggleNewModalScenarioForm()" data-i18n="common.cancel">Cancelar</button>
+              <button class="btn-sm" onclick="createScenarioFromModal()" data-i18n="modal.add_sc_btn">Agregar Respuesta</button>
             </div>
           </div>
 
@@ -377,43 +389,44 @@
     <div id="serviceModal" class="modal-backdrop">
       <div class="modal-box" style="width: 640px;">
         <div class="modal-header">
-          <h3 style="margin: 0">📦 Información y Edición de Microservicio</h3>
+          <h3 style="margin: 0" data-i18n="svc_modal.title">📦 Información y Edición de Microservicio</h3>
           <button class="btn-sm btn-ghost" onclick="closeServiceModal()">✕</button>
         </div>
 
         <input type="hidden" id="edit_svc_id" />
 
-        <label style="margin-top: 0;">Nombre del Microservicio:</label>
+        <label style="margin-top: 0;" data-i18n="svc_modal.name_label">Nombre del Microservicio:</label>
         <input type="text" id="edit_svc_name" placeholder="ej: sinias-service" />
 
-        <label>Descripción completa:</label>
+        <label data-i18n="svc_modal.desc_label">Descripción completa:</label>
         <textarea
           id="edit_svc_desc"
           rows="4"
+          data-i18n-placeholder="svc_modal.desc_ph"
           placeholder="Descripción funcional del microservicio..."
         ></textarea>
 
         <div style="display: flex; justify-content: flex-end; margin-top: 12px;">
-          <button onclick="saveServiceEdit()">💾 Guardar Cambios</button>
+          <button onclick="saveServiceEdit()" data-i18n="svc_modal.save_btn">💾 Guardar Cambios</button>
         </div>
 
         <div class="postman-box" style="margin-top: 20px;">
-          <h4 style="margin-bottom: 6px;">🔗 Cambio Masivo de Base Path / Prefijo</h4>
-          <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px 0;">
+          <h4 style="margin-bottom: 6px;" data-i18n="svc_modal.prefix_title">🔗 Cambio Masivo de Base Path / Prefijo</h4>
+          <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px 0;" data-i18n="svc_modal.prefix_desc">
             Actualiza de una sola vez el prefijo de ruta de todos los endpoints de este servicio.
           </p>
           <div class="grid-2">
             <div>
-              <label style="margin-top: 0;">Prefijo anterior a quitar (opcional):</label>
+              <label style="margin-top: 0;" data-i18n="svc_modal.old_prefix">Prefijo anterior a quitar (opcional):</label>
               <input type="text" id="svc_old_prefix" placeholder="ej: /api" />
             </div>
             <div>
-              <label style="margin-top: 0;">Nuevo Base Path a anteponer:</label>
+              <label style="margin-top: 0;" data-i18n="svc_modal.new_prefix">Nuevo Base Path a anteponer:</label>
               <input type="text" id="svc_new_prefix" placeholder="ej: /sinias" />
             </div>
           </div>
           <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
-            <button type="button" class="btn-sm btn-ghost" onclick="applyServiceBulkPrefix()">
+            <button type="button" class="btn-sm btn-ghost" onclick="applyServiceBulkPrefix()" data-i18n="svc_modal.apply_prefix">
               ⚡ Aplicar Prefijo a Todos sus Endpoints
             </button>
           </div>

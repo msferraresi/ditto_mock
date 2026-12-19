@@ -17,6 +17,19 @@ from src.server.app import app
 
 ACTIVE_PORT = 8081
 
+TRAY_TEXTS = {
+    "es": {
+        "title": "DittoMock (Puerto {port})",
+        "open": "Abrir Panel (:{port})",
+        "exit": "Salir",
+    },
+    "en": {
+        "title": "DittoMock (Port {port})",
+        "open": "Open Panel (:{port})",
+        "exit": "Exit",
+    },
+}
+
 
 def resource_path(relative_path: str) -> str:
     base_path = getattr(sys, "_MEIPASS", os.path.abspath("."))
@@ -34,6 +47,19 @@ def get_preferred_port() -> int:
         db.add(AppSetting(key="preferred_port", value="8081"))
         db.commit()
         return 8081
+    finally:
+        db.close()
+
+
+def get_language_setting() -> str:
+    db = SessionLocal()
+    try:
+        setting = db.query(AppSetting).filter(AppSetting.key == "language").first()
+        if setting and setting.value in ("en", "es"):
+            return setting.value
+        db.add(AppSetting(key="language", value="es"))
+        db.commit()
+        return "es"
     finally:
         db.close()
 
@@ -87,9 +113,26 @@ def start_server(port: int):
         asyncio.run(serve(app, config, shutdown_trigger=never_stop))
 
 
+def hide_macos_dock_icon():
+    """Oculta el ícono genérico de Python (cohete) en el Dock de macOS."""
+    if sys.platform != "darwin":
+        return
+    try:
+        from AppKit import NSApplication, NSApplicationActivationPolicyAccessory
+
+        NSApplication.sharedApplication().setActivationPolicy_(
+            NSApplicationActivationPolicyAccessory
+        )
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    hide_macos_dock_icon()
     init_db()
     preferred = get_preferred_port()
+    lang = get_language_setting()
+    texts = TRAY_TEXTS.get(lang, TRAY_TEXTS["es"])
     ACTIVE_PORT = find_available_port(preferred)
 
     app.state.active_port = ACTIVE_PORT
@@ -105,13 +148,13 @@ if __name__ == "__main__":
     icon = Icon(
         "DittoMock",
         tray_img,
-        f"DittoMock (Puerto {ACTIVE_PORT})",
+        texts["title"].format(port=ACTIVE_PORT),
         menu=Menu(
             MenuItem(
-                f"Abrir Panel (:{ACTIVE_PORT})",
+                texts["open"].format(port=ACTIVE_PORT),
                 lambda: webbrowser.open(f"http://localhost:{ACTIVE_PORT}/_admin"),
             ),
-            MenuItem("Salir", lambda i: os._exit(0)),
+            MenuItem(texts["exit"], lambda i: os._exit(0)),
         ),
     )
 
